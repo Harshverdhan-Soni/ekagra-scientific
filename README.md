@@ -105,7 +105,8 @@ Open it with the **Scientific** switch in the header.
 
 The paper is saved on this computer with its text, page by page. Its title, authors, year and abstract come from arXiv
 (arXiv links, or uploaded PDFs carrying an arXiv stamp), from Crossref (a DOI on the first page), or else from the PDF itself.
-Open a paper to see the PDF beside its extracted text; **Show in PDF** jumps the PDF to the page you are reading.
+Open a paper to read the PDF beside a side panel: **About** (abstract, authors, venue, arXiv and DOI links) now, and
+**Roadmap**, **Notes** and **Ask** as they arrive. The extracted page text is kept for those AI features; it is not shown.
 Scanned PDFs with no text layer are flagged (OCR comes later).
 
 Saved papers live in `cache/sci/papers/<id>/` (`paper.pdf`, `pages.json`, `meta.json`) and are listed in

@@ -122,7 +122,10 @@ def paper_get(pid):
     p = _store().get(pid)
     if not p:
         return jsonify(error="Paper not found."), 404
-    return jsonify(paper=p, pages=_store().pages(pid))
+    # The page text is for the AI features (notes, Q&A, roadmap); the UI does not show it.
+    if request.args.get("pages"):
+        return jsonify(paper=p, pages=_store().pages(pid))
+    return jsonify(paper=p)
 
 
 @api.get("/papers/<pid>/pdf")

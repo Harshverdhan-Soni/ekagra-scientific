@@ -166,3 +166,21 @@ Object.assign(I18N.hi, {
   "err.net": "arXiv से संपर्क नहीं हो सका। इंटरनेट कनेक्शन जाँचें और फिर से प्रयास करें।",
   "err.pdf": "यह PDF पढ़ी नहीं जा सकी।"
 });
+
+/* Paper side panel: About · Roadmap · Notes · Ask */
+Object.assign(I18N.en, {
+  "pane.about": "About", "pane.roadmap": "Roadmap", "pane.notes": "Notes", "pane.ask": "Ask",
+  "soon.step3": "Coming in step 3", "soon.step4": "Coming in step 4",
+  "about.details": "Details", "about.authors": "Authors", "about.published": "Published", "about.venue": "Venue",
+  "about.arxiv": "arXiv", "about.doi": "DOI", "about.pages": "Pages", "about.added": "Added", "about.from": "Details from",
+  "about.file": "File", "about.noAbstract": "No abstract was found for this paper.",
+  "about.src.arXiv": "arXiv", "about.src.Crossref": "Crossref (by DOI)", "about.src.PDF": "the PDF itself"
+});
+Object.assign(I18N.hi, {
+  "pane.about": "परिचय", "pane.roadmap": "Roadmap", "pane.notes": "नोट्स", "pane.ask": "पूछें",
+  "soon.step3": "स्टेप 3 में आएगा", "soon.step4": "स्टेप 4 में आएगा",
+  "about.details": "विवरण", "about.authors": "लेखक", "about.published": "प्रकाशित", "about.venue": "प्रकाशन स्थल",
+  "about.arxiv": "arXiv", "about.doi": "DOI", "about.pages": "पेज", "about.added": "जोड़ा गया", "about.from": "विवरण का स्रोत",
+  "about.file": "फ़ाइल", "about.noAbstract": "इस पेपर का सार नहीं मिला।",
+  "about.src.arXiv": "arXiv", "about.src.Crossref": "Crossref (DOI से)", "about.src.PDF": "स्वयं PDF"
+});

@@ -136,28 +136,39 @@
           <p class="p-meta" id="pMeta"></p>
         </div>
         <div class="p-actions">
-          <button class="btn-ghost" disabled title="Phase 1, step 3"><span aria-hidden="true">◇</span> <span data-i18n="card.roadmap.t">Paper Roadmap</span></button>
-          <button class="btn-ghost" disabled title="Phase 1, step 4"><span aria-hidden="true">¶</span> <span data-i18n="card.notes.t">Paper notes</span></button>
-          <button class="btn-ghost" disabled title="Phase 1, step 4"><span aria-hidden="true">?</span> <span data-i18n="card.ask.t">Ask the paper</span></button>
           <a class="btn-ghost" id="pOpenPdf" target="_blank" rel="noopener" data-i18n="paper.openPdf">Open PDF</a>
           <button class="icon-btn danger" id="pDelete" data-i18n-title="paper.delete" title="Remove from Papers">🗑</button>
         </div>
       </div>
-      <details id="pAbsBox"><summary data-i18n="paper.abstract">Abstract</summary><p id="pAbstract"></p></details>
       <p class="warn" id="pScanned" data-i18n="paper.scanned" hidden>Very little text could be read from this PDF. It is probably a scanned copy, so notes and questions will not work well until text recognition (OCR) is added.</p>
     </div>
     <div class="reader">
       <div class="pdfpane"><iframe id="pdfFrame" title="PDF"></iframe></div>
-      <aside class="textpane">
-        <div class="tp-head">
-          <button class="icon-btn" id="pgPrev" aria-label="Previous page">‹</button>
-          <label><span data-i18n="paper.page">Page</span> <select id="pgSel"></select> <span data-i18n="paper.of">of</span> <b id="pgCount"></b></label>
-          <button class="icon-btn" id="pgNext" aria-label="Next page">›</button>
-          <span class="grow"></span>
-          <button class="btn-ghost small" id="pgShow" data-i18n="paper.showInPdf">Show in PDF</button>
+      <aside class="sidepane">
+        <nav class="sp-tabs" role="tablist" aria-label="Paper tools">
+          <button class="sp-tab on" role="tab" data-pane="about"><span aria-hidden="true">ⓘ</span> <span data-i18n="pane.about">About</span></button>
+          <button class="sp-tab" role="tab" data-pane="roadmap"><span aria-hidden="true">◇</span> <span data-i18n="pane.roadmap">Roadmap</span></button>
+          <button class="sp-tab" role="tab" data-pane="notes"><span aria-hidden="true">¶</span> <span data-i18n="pane.notes">Notes</span></button>
+          <button class="sp-tab" role="tab" data-pane="ask"><span aria-hidden="true">?</span> <span data-i18n="pane.ask">Ask</span></button>
+        </nav>
+        <div class="sp-body">
+          <div class="sp-pane" data-pane="about" id="aboutPane"></div>
+          <div class="sp-pane" data-pane="roadmap" hidden>
+            <div class="soon"><span class="glyph">◇</span><h3 data-i18n="card.roadmap.t">Paper Roadmap</h3>
+              <p data-i18n="card.roadmap.d">Turn a paper into an interactive mind map, with relevance to your research, a reuse kit, flags &amp; gaps and a glossary.</p>
+              <span class="pill" data-i18n="soon.step3">Coming in step 3</span></div>
+          </div>
+          <div class="sp-pane" data-pane="notes" hidden>
+            <div class="soon"><span class="glyph">¶</span><h3 data-i18n="card.notes.t">Paper notes</h3>
+              <p data-i18n="card.notes.d">Summary, key ideas, method, results and limitations. Every claim links to its page.</p>
+              <span class="pill" data-i18n="soon.step4">Coming in step 4</span></div>
+          </div>
+          <div class="sp-pane" data-pane="ask" hidden>
+            <div class="soon"><span class="glyph">?</span><h3 data-i18n="card.ask.t">Ask the paper</h3>
+              <p data-i18n="card.ask.d">Questions answered with page and paragraph citations that open the PDF at that spot.</p>
+              <span class="pill" data-i18n="soon.step4">Coming in step 4</span></div>
+          </div>
         </div>
-        <p class="tp-note" data-i18n="paper.textNote">Text read from the PDF. Notes and answers will cite these page numbers.</p>
-        <div class="tp-body" id="pgText"></div>
       </aside>
     </div>
   </section>

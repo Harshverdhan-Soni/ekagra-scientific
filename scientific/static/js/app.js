@@ -5,7 +5,7 @@
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const state = { lang: (window.SCI && SCI.ui) || "en", settings: null, papers: [], view: "home",
-                  paper: null, pages: [], page: 1, lastAdd: null };
+                  paper: null, lastAdd: null };
 
   const PROVIDER_NAMES = { gemini: "Gemini", groq: "Groq", ollama: "Ollama (local)", anthropic: "Claude" };
   const ARXIV_LIKE = /arxiv\.org\/(abs|pdf|html)\/|^\s*(arxiv:\s*)?(\d{4}\.\d{4,5}(v\d+)?|[a-z-]+(\.[A-Za-z]{2})?\/\d{7}(v\d+)?)\s*$/i;
@@ -188,47 +188,58 @@
     } catch { toast(t("toast.genericFail")); }
   }
 
-  // ---------- One paper: PDF + text by page ----------
+  // ---------- One paper: PDF + side panel (About · Roadmap · Notes · Ask) ----------
   async function openPaper(id) {
     let d;
     try { d = await api(`/api/sci/papers/${id}`); } catch { toast(t("toast.genericFail")); return; }
-    state.paper = d.paper; state.pages = d.pages || []; state.page = 1;
+    state.paper = d.paper;
     renderPaperHead();
-    $("#pgSel").innerHTML = state.pages.map((_, i) => `<option value="${i + 1}">${i + 1}</option>`).join("");
-    $("#pgCount").textContent = state.pages.length;
+    showPane("about");
     showView("paper");
-    showPage(1, true);
+    $("#pdfFrame").src = `/api/sci/papers/${state.paper.id}/pdf`;
+  }
+  function fmtDate(iso) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    return isNaN(d) ? iso : d.toLocaleDateString(state.lang === "hi" ? "hi-IN" : "en-IN", { day: "numeric", month: "short", year: "numeric" });
   }
   function renderPaperHead() {
     const p = state.paper;
     $("#pTitle").textContent = p.title || t("paper.untitled");
-    const bits = [authorsShort(p.authors), p.venue, p.year, t("paper.nPages", { n: p.pages })].filter(Boolean).map(esc);
+    const bits = [authorsShort(p.authors), p.venue, p.year].filter(Boolean).map(esc);
     $("#pMeta").innerHTML = srcBadge(p) + bits.join(" · ");
-    $("#pAbstract").textContent = p.abstract || "";
-    $("#pAbsBox").hidden = !p.abstract;
     $("#pScanned").hidden = !p.scanned;
     $("#pOpenPdf").href = `/api/sci/papers/${p.id}/pdf`;
+    renderAbout();
   }
-  function pdfSrc(n) { return `/api/sci/papers/${state.paper.id}/pdf?p=${n}#page=${n}`; }
-  function showPage(n, jumpPdf) {
-    const total = state.pages.length;
-    if (!total) { $("#pgText").innerHTML = `<p class="nopage">${esc(t("paper.noText"))}</p>`; if (jumpPdf) $("#pdfFrame").src = pdfSrc(1); return; }
-    n = Math.min(Math.max(1, n), total);
-    state.page = n;
-    $("#pgSel").value = String(n);
-    const txt = state.pages[n - 1];
-    $("#pgText").innerHTML = txt ? esc(txt) : `<p class="nopage">${esc(t("paper.noTextPage"))}</p>`;
-    $("#pgText").scrollTop = 0;
-    $("#pgPrev").disabled = n <= 1; $("#pgNext").disabled = n >= total;
-    if (jumpPdf) $("#pdfFrame").src = pdfSrc(n);
+  function renderAbout() {
+    const p = state.paper, rows = [];
+    const row = (k, v) => { if (v) rows.push(`<dt>${esc(t(k))}</dt><dd>${v}</dd>`); };
+    const link = (href, text) => `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(text)}</a>`;
+    row("about.authors", esc((p.authors || []).join(", ")));
+    row("about.published", esc(p.published ? fmtDate(p.published) : (p.year || "")));
+    row("about.venue", esc(p.venue));
+    if (p.arxiv_id) row("about.arxiv", link(`https://arxiv.org/abs/${p.arxiv_id}${p.arxiv_version || ""}`, `${p.arxiv_id}${p.arxiv_version || ""}`)
+                                         + (p.category ? ` · ${esc(p.category)}` : ""));
+    if (p.doi) row("about.doi", link(`https://doi.org/${p.doi}`, p.doi));
+    row("about.pages", esc(p.pages));
+    row("about.added", esc(fmtDate(p.added)));
+    row("about.from", esc(t("about.src." + (p.meta_from || "PDF"))));
+    if (p.source === "upload") row("about.file", esc(p.filename));
+    $("#aboutPane").innerHTML = `<div class="about">
+      <h4>${esc(t("paper.abstract"))}</h4>
+      ${p.abstract ? `<p class="abs">${esc(p.abstract)}</p>` : `<p class="abs none">${esc(t("about.noAbstract"))}</p>`}
+      <h4>${esc(t("about.details"))}</h4><dl>${rows.join("")}</dl></div>`;
   }
-  $("#pgSel").addEventListener("change", (e) => showPage(+e.target.value, false));
-  $("#pgPrev").addEventListener("click", () => showPage(state.page - 1, false));
-  $("#pgNext").addEventListener("click", () => showPage(state.page + 1, false));
-  $("#pgShow").addEventListener("click", () => showPage(state.page, true));
+  function showPane(name) {
+    $$(".sp-tab").forEach(b => { const on = b.dataset.pane === name; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
+    $$(".sp-pane").forEach(p => { p.hidden = p.dataset.pane !== name; });
+  }
+  $$(".sp-tab").forEach(b => b.addEventListener("click", () => showPane(b.dataset.pane)));
   $("#paperBack").addEventListener("click", () => showView("papers"));
   $("#pDelete").addEventListener("click", () => state.paper && deletePaper(state.paper.id));
-  window.sciShowPage = (n) => showPage(n, true);   // used by page links in later steps
+  // Page links in notes and answers (step 4) call this to turn the PDF to page n.
+  window.sciShowPage = (n) => { if (state.paper) $("#pdfFrame").src = `/api/sci/papers/${state.paper.id}/pdf?p=${n}#page=${n}`; };
 
   // ---------- Adding a paper (upload or arXiv), with progress ----------
   const STEPS = { upload: ["extract", "meta", "save"], arxiv: ["fetch", "download", "extract", "save"] };
