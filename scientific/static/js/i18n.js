@@ -270,3 +270,49 @@ Object.assign(I18N.hi, {
   "cmp.making": "पेपरों की तुलना हो रही है…", "cmp.step.writeBy": "{n} से तुलना लिखी जा रही है",
   "cmp.ready": "तुलना तैयार है।", "cmp.vs": "इससे तुलना", "cmp.new": "नई तुलना"
 });
+
+/* Notes, Ask, citations */
+Object.assign(I18N.en, {
+  "cite.tip": "Show the passage this comes from, and turn the PDF to its page",
+  "cite.warnTip": "A number in this claim was not found in the passage it cites. Check it in the PDF.",
+  "cite.badTip": "This citation points to a page or passage that does not exist in the paper.",
+  "cite.loading": "Loading the passage…", "cite.page": "Cited by page. The PDF is now on this page.",
+  "cite.missing": "This passage could not be found.",
+  "cite.checkTitle": "Numbers to check:", "cite.checkText": "these numbers were not found in the passages they cite.",
+  "cite.bad": "Citations to pages or passages that do not exist: {l}.",
+  "nt.intro": "Clear study notes: TL;DR, key ideas, method, results and limitations. Every claim ends with a citation chip; click it to see the exact passage and turn the PDF to that page.",
+  "nt.go": "Write notes in {l}", "nt.minutes": "Takes about a minute.", "nt.writing": "Writing…",
+  "nt.writingBy": "Writing with {n}…", "nt.ready": "Notes ready.", "nt.rewrite": "Rewrite", "nt.copy": "Copy",
+  "nt.copied": "Notes copied as Markdown.", "nt.copyFail": "Copy was blocked. Select the text and copy it.",
+  "nt.meta": "Written by {n} · {d}", "nt.partial": "covers pages 1–{a} of {b}",
+  "nt.citeHelp": "Click a citation to see its passage.",
+  "ask.intro": "Ask anything about this paper. Answers come only from the paper, with a citation after each claim.",
+  "ask.s1": "What problem does this paper solve, and how?", "ask.s2": "What are the main results, with numbers?",
+  "ask.s3": "What are the limitations?", "ask.s4": "What would I need to reproduce it?",
+  "ask.ph": "Ask a question about this paper…", "ask.go": "Ask", "ask.langTip": "Language of the answer",
+  "ask.thinking": "{n} is reading the paper…", "ask.meta": "{n} · {d}",
+  "ask.searched": "searched {a} of {b} passages", "ask.count": "{n} questions", "ask.clear": "Clear conversation",
+  "ask.clearConfirm": "Clear this paper's questions and answers?"
+});
+Object.assign(I18N.hi, {
+  "cite.tip": "यह किस अंश से है, वह दिखाएँ और PDF को उस पेज पर ले जाएँ",
+  "cite.warnTip": "इस कथन की एक संख्या उद्धृत अंश में नहीं मिली। PDF में जाँच लें।",
+  "cite.badTip": "यह संदर्भ ऐसे पेज या अंश की ओर है जो पेपर में नहीं है।",
+  "cite.loading": "अंश लोड हो रहा है…", "cite.page": "पूरे पेज का संदर्भ। PDF अब इसी पेज पर है।",
+  "cite.missing": "यह अंश नहीं मिला।",
+  "cite.checkTitle": "जाँचने योग्य संख्याएँ:", "cite.checkText": "ये संख्याएँ अपने उद्धृत अंशों में नहीं मिलीं।",
+  "cite.bad": "ऐसे पेज या अंश के संदर्भ जो मौजूद नहीं हैं: {l}।",
+  "nt.intro": "स्पष्ट अध्ययन नोट्स: TL;DR, मुख्य विचार, method, results और limitations। हर कथन के अंत में संदर्भ चिप है; क्लिक करें तो सटीक अंश दिखेगा और PDF उसी पेज पर जाएगी।",
+  "nt.go": "{l} में नोट्स लिखें", "nt.minutes": "लगभग एक मिनट लगता है।", "nt.writing": "लिखा जा रहा है…",
+  "nt.writingBy": "{n} से लिखा जा रहा है…", "nt.ready": "नोट्स तैयार हैं।", "nt.rewrite": "फिर से लिखें", "nt.copy": "कॉपी",
+  "nt.copied": "नोट्स Markdown के रूप में कॉपी हुए।", "nt.copyFail": "कॉपी रुक गई। टेक्स्ट चुनकर कॉपी करें।",
+  "nt.meta": "{n} द्वारा लिखा गया · {d}", "nt.partial": "पेज 1–{a} (कुल {b}) शामिल",
+  "nt.citeHelp": "अंश देखने के लिए किसी संदर्भ पर क्लिक करें।",
+  "ask.intro": "इस पेपर के बारे में कुछ भी पूछें। उत्तर केवल पेपर से आते हैं, हर कथन के बाद संदर्भ के साथ।",
+  "ask.s1": "यह पेपर कौन-सी समस्या हल करता है, और कैसे?", "ask.s2": "मुख्य परिणाम क्या हैं, संख्याओं के साथ?",
+  "ask.s3": "इसकी सीमाएँ क्या हैं?", "ask.s4": "इसे दोहराने (reproduce) के लिए क्या चाहिए?",
+  "ask.ph": "इस पेपर के बारे में प्रश्न पूछें…", "ask.go": "पूछें", "ask.langTip": "उत्तर की भाषा",
+  "ask.thinking": "{n} पेपर पढ़ रहा है…", "ask.meta": "{n} · {d}",
+  "ask.searched": "{b} में से {a} अंश खोजे गए", "ask.count": "{n} प्रश्न", "ask.clear": "बातचीत मिटाएँ",
+  "ask.clearConfirm": "इस पेपर के प्रश्न-उत्तर मिटाएँ?"
+});

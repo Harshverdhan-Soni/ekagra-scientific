@@ -78,6 +78,8 @@
     if (state.paper) renderPaperHead();
     if (typeof updatePdfToggle === "function") updatePdfToggle();
     if (state.paper && typeof renderRoadmap === "function" && !rm.busy) renderRoadmap();
+    if (state.paper && typeof renderNotes === "function" && !nt.busy) renderNotes();
+    if (state.paper && typeof renderAsk === "function" && !ak.busy) renderAsk(true);
   }
   $("#langBtn").addEventListener("click", () => {
     applyLang(state.lang === "hi" ? "en" : "hi");
@@ -139,7 +141,11 @@
     const tab = name === "paper" ? "papers" : name;
     $$(".tab").forEach(b => b.classList.toggle("active", b.dataset.view === tab));
     $$("section.view").forEach(s => { s.hidden = s.dataset.view !== name; });
-    if (name !== "paper") { $("#pdfFrame").removeAttribute("src"); if (typeof rm !== "undefined" && rm.ctrl) rm.ctrl.abort(); }
+    if (name !== "paper") {
+      $("#pdfFrame").removeAttribute("src");
+      try { [rm, nt, ak].forEach(x => x.ctrl && x.ctrl.abort()); } catch { /* not ready yet */ }
+      $("#citePop").hidden = true;
+    }
     window.scrollTo({ top: 0 });
   }
   $$(".tab").forEach(b => b.addEventListener("click", () => showView(b.dataset.view)));
@@ -222,6 +228,10 @@
       rm.mode = "compare"; rm.pendingOther = opts.compareWith; rm.cmpSel = "";
       await loadRoadmap(true); rm.form = true; renderRoadmap();
     } else { state.returnTo = null; showPane("about"); showView("paper"); loadRoadmap(); }
+    if (nt.ctrl) nt.ctrl.abort();
+    if (ak.ctrl) ak.ctrl.abort();
+    nt.busy = false; ak.busy = false;
+    loadNotes(); loadChat();
     $("#pdfFrame").src = `/api/sci/papers/${state.paper.id}/pdf`;
   }
   function fmtDate(iso) {
@@ -490,6 +500,210 @@
     if (!paperId || paperId === state.paper.id) { window.sciShowPage(n); return; }
     window.open(`/api/sci/papers/${paperId}/pdf#page=${n}`, "_blank");
   };
+
+  // ---------- Markdown with maths and citation chips (notes and answers) ----------
+  const CITE_RE = /\[\s*(p\.?\s*\d+[^\]]{0,80})\]/gi;
+  const CITE_ONE = /p\.?\s*(\d+)(?:\s*[¶§#]\s*(\d+))?/gi;
+  // ctx: {check: {cited, bad, unverified}} -> chips are marked when their claim has numbers not found in them
+  function mdRender(md, ctx = {}) {
+    // a chip is marked only for its own claim: citations are numbered in order, as on the server
+    const chk = ctx.check || {}, warnAt = new Set((chk.unverified || []).map(u => u.i)), bad = new Set(chk.bad || []);
+    const math = [], cites = [];
+    let src = String(md || "").replace(MATH_RE, (m) => { math.push(m); return `@@M${math.length - 1}@@`; });
+    src = src.replace(CITE_RE, (m, g) => { cites.push(g); return `@@C${cites.length - 1}@@`; });
+    let html = DOMPurify.sanitize(marked.parse(src, { breaks: false, gfm: true }));
+    html = html.replace(/@@M(\d+)@@/g, (_, i) => renderMath(math[+i]));
+    html = html.replace(/@@C(\d+)@@/g, (_, i) => {
+      const chips = [];
+      for (const m of cites[+i].matchAll(CITE_ONE)) {
+        const pg = +m[1], n = m[2] ? +m[2] : null, key = n ? `${pg}.${n}` : String(pg);
+        const label = n ? `p. ${pg} ¶${n}` : `p. ${pg}`;
+        const cls = bad.has(label) ? " bad" : warnAt.has(+i) ? " warn" : "";
+        chips.push(`<button class="cite${cls}" data-p="${pg}" data-k="${key}" title="${esc(t(cls === " warn" ? "cite.warnTip" : "cite.tip"))}">${label}</button>`);
+      }
+      return chips.join("");
+    });
+    return html;
+  }
+  function checksHTML(chk) {
+    const u = (chk && chk.unverified) || [], b = (chk && chk.bad) || [];
+    if (!u.length && !b.length) return "";
+    const items = u.slice(0, 12).map(x => `<li><span class="num">${esc(x.nums.join(", "))}</span> — “…${esc(x.claim.slice(-120))}”</li>`).join("");
+    return `<div class="checks"><b>⚑ ${esc(t("cite.checkTitle"))}</b> ${esc(t("cite.checkText"))}
+      ${items ? `<ul>${items}</ul>` : ""}${b.length ? `<p style="margin:6px 0 0">${esc(t("cite.bad", { l: b.join(", ") }))}</p>` : ""}</div>`;
+  }
+  // citation pop-up: the cited passage, with a jump to its page
+  const citeTexts = {};
+  async function showCite(btn) {
+    const pop = $("#citePop"), pg = +btn.dataset.p, key = btn.dataset.k;
+    window.sciShowPage(pg);
+    let text = citeTexts[key];
+    pop.innerHTML = `<div class="h"><span>${esc(btn.textContent)}</span><span class="grow"></span><button class="icon-btn" id="citeClose" aria-label="Close">✕</button></div>
+      <blockquote>${text ? esc(text) : esc(t(key.includes(".") ? "cite.loading" : "cite.page"))}</blockquote>
+      ${btn.classList.contains("warn") ? `<p class="w">${esc(t("cite.warnTip"))}</p>` : ""}
+      ${btn.classList.contains("bad") ? `<p class="w">${esc(t("cite.badTip"))}</p>` : ""}`;
+    const r = btn.getBoundingClientRect();
+    pop.hidden = false;
+    const w = pop.offsetWidth, h = pop.offsetHeight;
+    pop.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left - w / 2 + r.width / 2)) + "px";
+    pop.style.top = (r.bottom + h + 12 < innerHeight ? r.bottom + 6 : Math.max(8, r.top - h - 6)) + "px";
+    $("#citeClose").addEventListener("click", () => { pop.hidden = true; });
+    if (!text && key.includes(".") && state.paper) {
+      try {
+        const d = await api(`/api/sci/papers/${state.paper.id}/passages?keys=${encodeURIComponent(key)}`);
+        Object.assign(citeTexts, d.passages || {});
+        const bq = $("#citePop blockquote"); if (bq && !pop.hidden) bq.textContent = citeTexts[key] || t("cite.missing");
+      } catch { /* keep the page jump */ }
+    }
+  }
+  document.addEventListener("click", (e) => {
+    const c = e.target.closest(".cite");
+    if (c) { e.preventDefault(); showCite(c); return; }
+    if (!e.target.closest("#citePop")) $("#citePop").hidden = true;
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("#citePop").hidden = true; });
+
+  // ---------- Paper notes (Notes tab) ----------
+  const nt = { notes: {}, ai: null, lang: "en", busy: false, ctrl: null, live: "", err: "" };
+  const LANG_LABEL = { en: "English", hi: "हिंदी", hinglish: "Hinglish" };
+  async function loadNotes() {
+    const pid = state.paper.id;
+    nt.notes = {}; nt.err = ""; nt.lang = state.lang === "hi" ? "hi" : "en";
+    try {
+      const d = await api(`/api/sci/papers/${pid}/notes`);
+      if (!state.paper || state.paper.id !== pid) return;
+      nt.notes = d.notes || {}; nt.ai = d.ai;
+      if (!nt.notes[nt.lang]) nt.lang = Object.keys(nt.notes).find(k => nt.notes[k]) || nt.lang;
+    } catch {}
+    renderNotes();
+  }
+  function renderNotes() {
+    const el = $("#notesPane"), n = nt.notes[nt.lang];
+    if (!state.paper) return;
+    const langs = Object.keys(LANG_LABEL).map(k => `<button class="${k === nt.lang ? "on" : ""}" data-l="${k}" ${nt.busy ? "disabled" : ""}>${LANG_LABEL[k]}${nt.notes[k] ? '<span class="dot" title="saved"></span>' : ""}</button>`).join("");
+    const bar = `<div class="nt-bar"><div class="nt-langs">${langs}</div><span class="grow"></span>
+        ${n && !nt.busy ? `<button class="btn-ghost small" id="ntCopy">${esc(t("nt.copy"))}</button><button class="btn-ghost small" id="ntRedo">${esc(t("nt.rewrite"))}</button>` : ""}
+        ${nt.busy ? `<button class="btn-ghost small" id="ntStop">${esc(t("set.cancel"))}</button>` : ""}</div>`;
+    if (nt.busy) {
+      el.innerHTML = `${bar}<p class="hint small" id="ntNote">${esc(nt.note || "")}</p><div class="md streaming" id="ntLive">${mdRender(nt.live) || `<p class="hint">${esc(t("nt.writing"))}</p>`}</div>`;
+    } else if (n) {
+      const partial = n.pages_read && n.pages_read < n.pages ? ` · ${t("nt.partial", { a: n.pages_read, b: n.pages })}` : "";
+      el.innerHTML = `${bar}<div class="md">${mdRender(n.md, { check: n.check })}</div>${checksHTML(n.check)}
+        <p class="nt-meta">${esc(t("nt.meta", { n: n.by, d: fmtDate(n.created) }))}${esc(partial)} · ${esc(t("nt.citeHelp"))}</p>`;
+      Object.assign(citeTexts, (n.check && n.check.cited) || {});
+    } else {
+      const ai = nt.ai ? (nt.ai.note || t("rm.timeBy", { n: nt.ai.by })) : "";
+      el.innerHTML = `${bar}<div class="rm-start"><span class="glyph">¶</span><h3>${esc(t("card.notes.t"))}</h3>
+          <p>${esc(t("nt.intro"))}</p>${nt.err ? `<p class="warn">${esc(nt.err)}</p>` : ""}
+          <div class="rm-go"><button class="btn-primary" id="ntGo">${esc(t("nt.go", { l: LANG_LABEL[nt.lang] }))}</button></div>
+          <p class="hint small rm-ai">${esc(ai)} ${esc(t("nt.minutes"))}</p></div>`;
+      $("#ntGo").addEventListener("click", () => writeNotes(nt.lang));
+    }
+    $$(".nt-langs button", el).forEach(b => b.addEventListener("click", () => { nt.lang = b.dataset.l; nt.err = ""; renderNotes(); }));
+    const cp = $("#ntCopy"); if (cp) cp.addEventListener("click", () => copyText(n.md));
+    const rd = $("#ntRedo"); if (rd) rd.addEventListener("click", () => writeNotes(nt.lang));
+    const sp = $("#ntStop"); if (sp) sp.addEventListener("click", () => nt.ctrl && nt.ctrl.abort());
+  }
+  async function writeNotes(lang) {
+    const pid = state.paper.id;
+    nt.busy = true; nt.live = ""; nt.err = ""; nt.note = ""; nt.ctrl = new AbortController();
+    renderNotes();
+    let result = null, pend = false;
+    const paint = () => { pend = false; const box = $("#ntLive"); if (box) box.innerHTML = mdRender(nt.live) || box.innerHTML; };
+    try {
+      const resp = await fetch(`/api/sci/papers/${pid}/notes`, { method: "POST", signal: nt.ctrl.signal,
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lang }) });
+      await readEvents(resp, (ev) => {
+        if (ev.type === "delta") { nt.live += ev.text; if (!pend) { pend = true; setTimeout(paint, 250); } }
+        else if (ev.type === "step") { nt.note = ev.note || t("nt.writingBy", { n: ev.by }); const x = $("#ntNote"); if (x) x.textContent = nt.note; }
+        else if (ev.type === "note") { const x = $("#ntNote"); if (x) x.textContent = ev.text; }
+        else if (ev.type === "error") result = { error: ev.message };
+        else if (ev.type === "done") result = { notes: ev.notes };
+      });
+    } catch (e) { result = { error: e.name === "AbortError" ? t("rm.cancelled") : t("add.serverFail") }; }
+    nt.busy = false; nt.ctrl = null;
+    if (!state.paper || state.paper.id !== pid) return;
+    if (result && result.notes) { nt.notes[lang] = result.notes; toast(t("nt.ready")); }
+    else nt.err = (result && result.error) || t("add.stopped");
+    renderNotes();
+  }
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); toast(t("nt.copied")); }
+    catch { toast(t("nt.copyFail")); }
+  }
+
+  // ---------- Ask the paper (Ask tab) ----------
+  const ak = { chat: [], ai: null, busy: false, ctrl: null, live: "", liveQ: "", err: "", lang: "en" };
+  async function loadChat() {
+    const pid = state.paper.id;
+    ak.chat = []; ak.err = ""; ak.lang = state.lang === "hi" ? "hi" : "en";
+    try {
+      const d = await api(`/api/sci/papers/${pid}/chat`);
+      if (!state.paper || state.paper.id !== pid) return;
+      ak.chat = d.chat || []; ak.ai = d.ai;
+      ak.chat.forEach(x => Object.assign(citeTexts, (x.check && x.check.cited) || {}));
+    } catch {}
+    renderAsk();
+  }
+  function answerHTML(x) {
+    return `<div class="ask-q">${esc(x.q)}</div><div class="ask-a"><div class="md">${mdRender(x.a, { check: x.check })}</div>
+      ${checksHTML(x.check)}<div class="meta">${esc(t("ask.meta", { n: x.by, d: fmtDate(x.at) }))}${x.passages < x.of ? " · " + esc(t("ask.searched", { a: x.passages, b: x.of })) : ""}</div></div>`;
+  }
+  function renderAsk(keepInput) {
+    const el = $("#askPane");
+    if (!state.paper) return;
+    const prev = keepInput && $("#askInput") ? $("#askInput").value : "";
+    const starters = ["ask.s1", "ask.s2", "ask.s3", "ask.s4"].map(k => `<button class="rm-chip" data-q="${esc(t(k))}">${esc(t(k))}</button>`).join("");
+    const log = ak.chat.map(answerHTML).join("")
+      + (ak.busy ? `<div class="ask-q">${esc(ak.liveQ)}</div><div class="ask-a"><div class="md streaming" id="askLive">${mdRender(ak.live) || `<p class="hint">${esc(t("ask.thinking", { n: ak.ai ? ak.ai.by : "AI" }))}</p>`}</div></div>` : "")
+      + (ak.err ? `<div class="ask-a err">${esc(ak.err)}</div>` : "");
+    el.innerHTML = `<div class="ask-wrap">
+        ${ak.chat.length ? `<div class="ask-tools"><span>${esc(t("ask.count", { n: ak.chat.length }))}</span><button class="btn-link" id="askClear">${esc(t("ask.clear"))}</button></div>` : ""}
+        <div class="ask-log" id="askLog">${log || `<div class="ask-empty"><span class="glyph">?</span><h3>${esc(t("card.ask.t"))}</h3>
+          <p>${esc(t("ask.intro"))}</p><div class="ask-starters">${starters}</div></div>`}</div>
+        <div class="ask-input">
+          <textarea id="askInput" rows="1" placeholder="${esc(t("ask.ph"))}" ${ak.busy ? "disabled" : ""}></textarea>
+          <select id="askLang" title="${esc(t("ask.langTip"))}">${Object.keys(LANG_LABEL).map(k => `<option value="${k}" ${k === ak.lang ? "selected" : ""}>${LANG_LABEL[k]}</option>`).join("")}</select>
+          ${ak.busy ? `<button class="btn-ghost" id="askStop">${esc(t("set.cancel"))}</button>` : `<button class="btn-primary" id="askGo">${esc(t("ask.go"))}</button>`}
+        </div></div>`;
+    const inp = $("#askInput"); inp.value = prev;
+    const log_ = $("#askLog"); log_.scrollTop = log_.scrollHeight;
+    $$(".ask-starters .rm-chip", el).forEach(b => b.addEventListener("click", () => askQuestion(b.dataset.q)));
+    $("#askLang").addEventListener("change", (e) => { ak.lang = e.target.value; });
+    inp.addEventListener("input", () => { inp.style.height = "auto"; inp.style.height = Math.min(140, inp.scrollHeight) + "px"; });
+    inp.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); askQuestion(inp.value); } });
+    const go = $("#askGo"); if (go) go.addEventListener("click", () => askQuestion(inp.value));
+    const st = $("#askStop"); if (st) st.addEventListener("click", () => ak.ctrl && ak.ctrl.abort());
+    const cl = $("#askClear"); if (cl) cl.addEventListener("click", async () => {
+      if (!confirm(t("ask.clearConfirm"))) return;
+      try { await api(`/api/sci/papers/${state.paper.id}/chat`, undefined, "DELETE"); ak.chat = []; ak.err = ""; renderAsk(); } catch {}
+    });
+  }
+  async function askQuestion(q) {
+    q = (q || "").trim();
+    if (!q || ak.busy) return;
+    const pid = state.paper.id;
+    ak.busy = true; ak.live = ""; ak.liveQ = q; ak.err = ""; ak.ctrl = new AbortController();
+    renderAsk();
+    let result = null, pend = false;
+    const paint = () => { pend = false; const box = $("#askLive"); if (box) { box.innerHTML = mdRender(ak.live); const lg = $("#askLog"); lg.scrollTop = lg.scrollHeight; } };
+    try {
+      const resp = await fetch(`/api/sci/papers/${pid}/ask`, { method: "POST", signal: ak.ctrl.signal,
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ q, lang: ak.lang }) });
+      await readEvents(resp, (ev) => {
+        if (ev.type === "delta") { ak.live += ev.text; if (!pend) { pend = true; setTimeout(paint, 200); } }
+        else if (ev.type === "error") result = { error: ev.message };
+        else if (ev.type === "done") result = { entry: ev.entry };
+      });
+    } catch (e) { result = { error: e.name === "AbortError" ? t("rm.cancelled") : t("add.serverFail") }; }
+    ak.busy = false; ak.ctrl = null;
+    if (!state.paper || state.paper.id !== pid) return;
+    if (result && result.entry) { ak.chat.push(result.entry); Object.assign(citeTexts, (result.entry.check && result.entry.check.cited) || {}); }
+    else ak.err = (result && result.error) || t("add.stopped");
+    renderAsk();
+    if (!result || !result.entry) $("#askInput").value = q;
+    $("#askInput").focus();
+  }
 
   // ---------- Resizable divider and Hide PDF (remembered between sessions) ----------
   const reader = $(".reader"), gutter = $("#gutter");

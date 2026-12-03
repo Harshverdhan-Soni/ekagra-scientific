@@ -8,6 +8,8 @@
 <link rel="stylesheet" href="/static/katex/katex.min.css">
 <link rel="stylesheet" href="{{ url_for('scientific.static', filename='css/app.css') }}?v={{ sci_version }}">
 <script src="/static/katex/katex.min.js"></script>
+<script src="/static/marked.min.js"></script>
+<script src="/static/purify.min.js"></script>
 </head>
 <body>
 
@@ -159,16 +161,8 @@
         <div class="sp-body">
           <div class="sp-pane" data-pane="about" id="aboutPane"></div>
           <div class="sp-pane" data-pane="roadmap" id="roadmapPane" hidden></div>
-          <div class="sp-pane" data-pane="notes" hidden>
-            <div class="soon"><span class="glyph">¶</span><h3 data-i18n="card.notes.t">Paper notes</h3>
-              <p data-i18n="card.notes.d">Summary, key ideas, method, results and limitations. Every claim links to its page.</p>
-              <span class="pill" data-i18n="soon.step4">Coming in step 4</span></div>
-          </div>
-          <div class="sp-pane" data-pane="ask" hidden>
-            <div class="soon"><span class="glyph">?</span><h3 data-i18n="card.ask.t">Ask the paper</h3>
-              <p data-i18n="card.ask.d">Questions answered with page and paragraph citations that open the PDF at that spot.</p>
-              <span class="pill" data-i18n="soon.step4">Coming in step 4</span></div>
-          </div>
+          <div class="sp-pane" data-pane="notes" id="notesPane" hidden></div>
+          <div class="sp-pane full" data-pane="ask" id="askPane" hidden></div>
         </div>
       </aside>
     </div>
@@ -269,6 +263,7 @@
 
 <div class="dropzone" id="dropZone" hidden><div><span aria-hidden="true">⬇</span><p data-i18n="drop.text">Drop the PDF to add it to your papers</p></div></div>
 
+<div class="citepop" id="citePop" role="dialog" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script>window.SCI = {ui: "{{ ui }}", theme: "{{ theme }}"};</script>

@@ -14,9 +14,9 @@ from pathlib import Path
 
 from flask import Blueprint, Response, abort, jsonify, render_template, request, send_file, stream_with_context
 
-from . import papers, roadmap
+from . import papers, qa, roadmap
 
-SCI_VERSION = "0.6"
+SCI_VERSION = "0.7"
 
 # Scientific-only settings (stored in the same .env as ekagra's).
 SECRET_KEYS = {"SEMANTIC_SCHOLAR_API_KEY"}
@@ -228,13 +228,13 @@ def _remember_focus(focus: str) -> None:
     _prefs_path().write_text(json.dumps(prefs), encoding="utf-8")
 
 
-def _ai_error(who: str, e: Exception) -> str:
+def _ai_error(who: str, e: Exception, what: str = "the roadmap") -> str:
     t = str(e)
     if any(k in t.lower() for k in ("429", "quota", "busy", "overloaded", "rate", "limit", "unavailable")):
         return f"{who}'s free servers are busy or at their limit right now. Try again in a minute."
     if "401" in t or "403" in t or "api key" in t.lower():
         return f"{who} rejected the API key. Check it in Settings (⚙)."
-    return f"{who} could not write the roadmap ({t[:160]}). Try again."
+    return f"{who} could not write {what} ({t[:160]}). Try again."
 
 
 def _ev(kind, **d):
@@ -368,6 +368,167 @@ def roadmap_download(pid):
     page, rm = _roadmap_html(pid, False)
     name = f'{rm["data"]["short"].lower()}-roadmap.html'
     return Response(page, mimetype="text/html", headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+# --------------------------------------------------------------------------- Paper notes and Ask the paper
+_PS_CACHE = {}
+
+
+def _passages(pid: str):
+    """(pages, passages) of a paper, cached while its text stays the same."""
+    st = _store()
+    meta = st.get(pid)
+    key = (pid, meta.get("text_v"), meta.get("chars"))
+    if key not in _PS_CACHE:
+        pages = st.pages(pid)
+        _PS_CACHE.clear() if len(_PS_CACHE) > 20 else None
+        _PS_CACHE[key] = (pages, qa.passages(pages))
+    return _PS_CACHE[key]
+
+
+def _lang(x) -> str:
+    return x if x in qa.LANGS else "en"
+
+
+def _stream_text(use, system, prompt, max_tokens, out):
+    """Stream an AI answer as delta events; the full text ends up in out["text"]."""
+    buf, pend, last = [], [], 0.0          # the first words go out at once
+    for c in _host["llm_stream"](system, prompt, max_tokens=max_tokens, use=use):
+        if isinstance(c, dict):
+            if c.get("switch"):
+                yield _ev("note", text=c["switch"])
+            continue
+        buf.append(c)
+        pend.append(c)
+        if time.time() - last > 0.25:
+            yield _ev("delta", text="".join(pend))
+            pend, last = [], time.time()
+    if pend:
+        yield _ev("delta", text="".join(pend))
+    out["text"] = "".join(buf)
+
+
+@api.get("/papers/<pid>/notes")
+def notes_get(pid):
+    st = _store()
+    if not st.get(pid):
+        return jsonify(error="Paper not found."), 404
+    pages, ps = _passages(pid)
+    use, _, note = _roadmap_ai(len(qa.marked_text(ps)) + 6_000)
+    return jsonify(notes={k: qa.load_json(qa.notes_path(st.folder(pid), k)) for k in qa.LANGS},
+                   ai={"by": _name(use), "note": note.replace("the roadmap", "the notes")})
+
+
+def notes_events(pid: str, lang: str):
+    st = _store()
+    meta = st.get(pid)
+    pages, ps = _passages(pid)
+    if meta.get("scanned") or not ps:
+        yield _ev("error", code="scanned", message="This PDF has almost no readable text (it looks scanned), so notes cannot be written yet.")
+        return
+    total = len(qa.marked_text(ps))
+    use, limit, note = _roadmap_ai(total + 6_000)
+    who = _name(use)
+    budget, used, keep = max(limit - 6_000, 8_000), 0, []
+    for x in ps:                                   # in paper order; a cut keeps the first part
+        used += len(x["text"]) + 12
+        if used > budget:
+            break
+        keep.append(x)
+    yield _ev("step", step="write", by=who, note=note.replace("the roadmap", "the notes"))
+    out = {}
+    try:
+        yield from _stream_text(use, qa.notes_system(lang), qa.notes_prompt(meta, keep, len(keep) < len(ps)), 12_000, out)
+    except Exception as e:  # noqa: BLE001
+        yield _ev("error", code="ai", message=_ai_error(who, e, "the notes"))
+        return
+    md = out.get("text", "").strip()
+    if not md:
+        yield _ev("error", code="ai", message=f"{who} returned empty notes. Try again.")
+        return
+    data = {"md": md, "lang": lang, "by": who, "created": qa.now(), "check": qa.check(md, ps, pages),
+            "pages_read": keep[-1]["p"] if keep else 0, "pages": len(pages)}
+    qa.save_json(qa.notes_path(st.folder(pid), lang), data)
+    yield _ev("done", notes=data)
+
+
+@api.post("/papers/<pid>/notes")
+def notes_make(pid):
+    if not _store().get(pid):
+        return jsonify(error="Paper not found."), 404
+    return _stream(notes_events(pid, _lang((request.get_json(force=True) or {}).get("lang"))))
+
+
+@api.get("/papers/<pid>/passages")
+def passages_get(pid):
+    """Text of cited passages (for the citation pop-up). ?keys=3.2,5.1"""
+    if not _store().get(pid):
+        return jsonify(error="Paper not found."), 404
+    _, ps = _passages(pid)
+    want = {k for k in (request.args.get("keys") or "").split(",") if re.fullmatch(r"\d{1,4}\.\d{1,4}", k)}
+    return jsonify(passages={x["key"]: x["text"] for x in ps if x["key"] in want})
+
+
+def _chat_path(pid: str) -> Path:
+    return _store().folder(pid) / "chat.json"
+
+
+@api.get("/papers/<pid>/chat")
+def chat_get(pid):
+    if not _store().get(pid):
+        return jsonify(error="Paper not found."), 404
+    p = _host["provider"]()
+    return jsonify(chat=qa.load_json(_chat_path(pid), []), ai={"by": _name(p)})
+
+
+@api.delete("/papers/<pid>/chat")
+def chat_clear(pid):
+    if _store().get(pid):
+        _chat_path(pid).unlink(missing_ok=True)
+    return jsonify(ok=True)
+
+
+def ask_events(pid: str, question: str, lang: str):
+    st = _store()
+    meta = st.get(pid)
+    pages, ps = _passages(pid)
+    if meta.get("scanned") or not ps:
+        yield _ev("error", code="scanned", message="This PDF has almost no readable text (it looks scanned), so questions cannot be answered yet.")
+        return
+    history = qa.load_json(_chat_path(pid), [])
+    use = _host["provider"]()
+    who = _name(use)
+    room = max(_host["char_budget"].get(use, 24_000) - 9_000, 6_000)
+    whole = len(qa.marked_text(ps))
+    query = question + " " + (history[-1]["q"] if history else "")
+    chosen = ps if whole <= room else qa.retrieve(ps, query, room)
+    yield _ev("step", step="write", by=who, passages=len(chosen), of=len(ps))
+    out = {}
+    try:
+        yield from _stream_text(use, qa.ask_system(lang), qa.ask_prompt(meta, chosen, history, question), 3_000, out)
+    except Exception as e:  # noqa: BLE001
+        yield _ev("error", code="ai", message=_ai_error(who, e, "an answer"))
+        return
+    answer = out.get("text", "").strip()
+    if not answer:
+        yield _ev("error", code="ai", message=f"{who} returned an empty answer. Try again.")
+        return
+    entry = {"q": question, "a": answer, "lang": lang, "by": who, "at": qa.now(),
+             "check": qa.check(answer, ps, pages), "passages": len(chosen), "of": len(ps)}
+    history = (history + [entry])[-60:]
+    qa.save_json(_chat_path(pid), history)
+    yield _ev("done", entry=entry)
+
+
+@api.post("/papers/<pid>/ask")
+def ask(pid):
+    if not _store().get(pid):
+        return jsonify(error="Paper not found."), 404
+    b = request.get_json(force=True) or {}
+    q = " ".join((b.get("q") or "").split())[:1000]
+    if not q:
+        return jsonify(error="Type a question."), 400
+    return _stream(ask_events(pid, q, _lang(b.get("lang"))))
 
 
 # --------------------------------------------------------------------------- compare two papers
