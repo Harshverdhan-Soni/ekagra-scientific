@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+from html import escape as html_escape
 import time
 from datetime import datetime
 from pathlib import Path
@@ -1706,6 +1707,128 @@ def project_book_download(prid):
             return Response("<script>parent.sciBookFallback && parent.sciBookFallback()</script>", mimetype="text/html")
         return Response(data, mimetype="application/pdf", headers={"Content-Disposition": f'attachment; filename="{stem}-compendium.pdf"'})
     abort(400)
+
+
+# --------------------------------------------------------------------------- Overleaf: a ready-to-compile project
+MAIN_TEX = r"""%% Made with ekagra. Scientific for the project "%(name)s" (%(date)s).
+%% Upload this folder to Overleaf (New Project -> Upload Project) or open it there directly; it compiles as is.
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage[%(natopt)s]{natbib}
+\usepackage[hidelinks]{hyperref}
+
+\title{%(title)s}
+\author{Your name}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+%(body)s
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+\end{document}
+"""
+
+
+def _tex_safe(s: str) -> str:
+    return re.sub(r"([&%#_$])", r"\\\1", s or "")
+
+
+def _overleaf_files(prid: str, style: str) -> tuple[dict, str]:
+    """{file name: text} for a compilable Overleaf project, and its folder name."""
+    pr, metas = _project(prid)
+    if not pr:
+        abort(404)
+    stem = re.sub(r"[^a-z0-9]+", "-", pr["name"].lower()).strip("-") or "project"
+    res = qa.load_json(_proj_dir(prid) / "relwork.json")
+    files = {}
+    if res:
+        v = _relwork_view(res)
+        tex = _md_to_tex(v["text"]["latex"])
+        if style == "author-year":
+            tex = tex.replace("\\cite{", "\\citep{")
+        files["related-work.tex"] = "% Related work drafted with ekagra. Scientific. Check every sentence before use.\n\\section{Related Work}\n\n" + tex + "\n"
+        st = _store()
+        cited, keys = [], []
+        for k in res["order"]:
+            m = st.get(res["keys"][k])
+            if m:
+                cited.append(m)
+                keys.append(k)
+        rest = [m for m in metas if m["id"] not in {x["id"] for x in cited}]
+        bib1, _ = library.bibtex_for(cited, _bib_fetch, keys)
+        rest_keys = [k for k in library.unique_keys(keys + [library.cite_key(m) for m in rest])][len(keys):]
+        bib2, _ = library.bibtex_for(rest, _bib_fetch, rest_keys) if rest else ("", None)
+        files["references.bib"] = bib1 + ("\n% Other papers in the project (not cited above)\n" + bib2.split("\n", 2)[-1] if rest else "")
+        body = "\\input{related-work}"
+    else:
+        bib, _ = library.bibtex_for(metas, _bib_fetch)
+        files["references.bib"] = bib
+        body = ("% No related-work draft yet: every paper in the project is listed below.\n"
+                "% Write your text here and cite with \\cite{key} (keys are in references.bib).\n\\nocite{*}")
+    files["main.tex"] = MAIN_TEX % {"name": _tex_safe(pr["name"]), "date": datetime.now().strftime("%d %b %Y"),
+                                    "natopt": "round,authoryear" if style == "author-year" else "numbers,square",
+                                    "title": _tex_safe(pr["name"]), "body": body}
+    return files, stem
+
+
+def _overleaf_zip(prid: str, style: str) -> tuple[bytes, str]:
+    import io
+    import zipfile
+    files, stem = _overleaf_files(prid, style)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, text in files.items():
+            z.writestr(name, text)
+    return buf.getvalue(), stem
+
+
+def _style(args) -> str:
+    return "author-year" if args.get("style") == "author-year" else "numeric"
+
+
+@api.get("/library/projects/<prid>/overleaf.zip")
+def project_overleaf_zip(prid):
+    data, stem = _overleaf_zip(prid, _style(request.args))
+    return Response(data, mimetype="application/zip", headers={"Content-Disposition": f'attachment; filename="{stem}-overleaf.zip"'})
+
+
+@api.get("/library/projects/<prid>/overleaf/open")
+def project_overleaf_open_page(prid):
+    """A page for the user's own browser that sends the project to Overleaf ("Open in Overleaf" API: a form
+    POST of the zip as a base64 data URL). Overleaf creates the project in whatever account is signed in there."""
+    import base64
+    data, stem = _overleaf_zip(prid, _style(request.args))
+    uri = "data:application/zip;base64," + base64.b64encode(data).decode()
+    return Response(f"""<!DOCTYPE html><html><head><meta charset="utf-8"><title>Opening in Overleaf…</title>
+<style>body{{font:16px system-ui,Segoe UI,sans-serif;display:grid;place-items:center;height:90vh;color:#10233f}}
+button{{font:inherit;padding:10px 18px;border-radius:8px;border:0;background:#138a07;color:#fff;cursor:pointer}}</style></head>
+<body><form id="f" action="https://www.overleaf.com/docs" method="post">
+<input type="hidden" name="snip_uri" value="{uri}"><input type="hidden" name="engine" value="pdflatex">
+<input type="hidden" name="visual_editor" value="false">
+<p>Sending <b>{html_escape(stem)}</b> to Overleaf… If nothing happens, press the button.</p>
+<p><button type="submit">Open in Overleaf</button></p></form>
+<script>setTimeout(function(){{document.getElementById('f').submit();}}, 400);</script></body></html>""", mimetype="text/html")
+
+
+@api.post("/library/projects/<prid>/overleaf/open")
+def project_overleaf_open(prid):
+    """Opens the send-to-Overleaf page in the computer's default browser (where the user is signed in to Overleaf)."""
+    import webbrowser
+    pr, _m = _project(prid)
+    if not pr:
+        return jsonify(error="Project not found."), 404
+    url = request.host_url.rstrip("/") + f"/api/sci/library/projects/{prid}/overleaf/open?style={_style(request.get_json(silent=True) or {})}"
+    try:
+        ok = webbrowser.open(url)
+    except Exception:  # noqa: BLE001
+        ok = False
+    return jsonify(ok=bool(ok), url=url)
 
 
 # --------------------------------------------------------------------------- Zotero import

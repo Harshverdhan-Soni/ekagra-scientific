@@ -184,6 +184,10 @@ project, never duplicated.
 - *Book export*: the project as one A4 compendium — cover, contents, a chapter per paper (TLDR, abstract, notes or
   roadmap outline, your note), research gaps, related work, a combined glossary and references — as PDF (made with
   Edge/Chrome in the background), HTML, plus the project's BibTeX.
+- *Overleaf* (Related-work and Book tabs): **Open in Overleaf** sends a ready-to-compile project (main.tex, the
+  related-work section, references.bib with matching keys; natbib, numbered or author–year) to Overleaf through your
+  web browser, using Overleaf's public "Open in Overleaf" form, so no account linking is needed; or download it as
+  a .zip and use New Project → Upload Project. Without a draft, main.tex lists every paper with \\nocite{*}.
 Results are kept per project in `cache/sci/projects/<id>/`.
 
 **Saved comparisons (Library).** Every comparison table and two-paper comparison map is kept on this computer

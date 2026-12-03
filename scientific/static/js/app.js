@@ -1748,10 +1748,29 @@
       ${r.uncited_titles.length ? `<p class="hint small">${esc(t("pt.uncited"))} ${r.uncited_titles.map(esc).join("; ")}</p>` : ""}
       <p class="hint small">${esc(t("rm.by", { n: r.by, d: fmtDate(r.created) }))} · ${esc(t("pt.checkIt"))}</p>
       <div class="rc-acts"><button class="btn-ghost small" id="rwCopy">${esc(t("pt.copyMd"))}</button>
-        <button class="btn-ghost small" data-rwdl="md">⤓ Markdown</button><button class="btn-ghost small" data-rwdl="tex">⤓ LaTeX</button><button class="btn-ghost small" data-rwdl="bib">⤓ BibTeX</button></div>`;
+        <button class="btn-ghost small" data-rwdl="md">⤓ Markdown</button><button class="btn-ghost small" data-rwdl="tex">⤓ LaTeX</button><button class="btn-ghost small" data-rwdl="bib">⤓ BibTeX</button></div>
+      ${overleafHTML()}`;
     $$("[data-rws]").forEach(b => b.addEventListener("click", () => { pt.style = b.dataset.rws; renderRelwork(); }));
+    wireOverleaf(() => pt.style);
     $("#rwCopy").addEventListener("click", () => copyText(`## Related work\n\n${r.text[st]}\n\n### References\n\n${refs.join("\n\n")}`, t("pt.copied")));
     $$("[data-rwdl]").forEach(b => b.addEventListener("click", () => { dlFrame().src = `/api/sci/library/projects/${pt.prid}/relwork/download?fmt=${b.dataset.rwdl}&style=${st}&_=${Date.now()}`; }));
+  }
+  // -- Overleaf: download a ready-to-compile project, or send it to Overleaf in the default browser
+  function overleafHTML() {
+    return `<div class="ovl"><div class="ovl-t"><span class="ovl-ic" aria-hidden="true">🍃</span><div><b>Overleaf</b>
+        <small>${esc(t(pt.rel ? "ovl.withDraft" : "ovl.noDraft"))}</small></div></div>
+      <div class="ovl-acts"><button class="btn-primary small" id="ovlOpen">${esc(t("ovl.open"))} ↗</button>
+        <button class="btn-ghost small" id="ovlZip">⤓ ${esc(t("ovl.zip"))}</button></div></div>`;
+  }
+  function wireOverleaf(styleOf) {
+    const o = $("#ovlOpen"), z = $("#ovlZip"); if (!o) return;
+    z.addEventListener("click", () => { dlFrame().src = `/api/sci/library/projects/${pt.prid}/overleaf.zip?style=${styleOf()}&_=${Date.now()}`; toast(t("ovl.zipHint"), 7000); });
+    o.addEventListener("click", async () => {
+      try {
+        const d = await libCall(`/api/sci/library/projects/${pt.prid}/overleaf/open`, { style: styleOf() });
+        toast(t(d.ok ? "ovl.opened" : "ovl.noBrowser"), 8000);
+      } catch (er) { toast(er.message); }
+    });
   }
   // -- book export
   const BOOK_OPTS = ["notes", "roadmap", "abstract", "mynotes", "gaps", "related", "glossary"];
@@ -1766,8 +1785,10 @@
       <p class="hint small">${esc(t("pt.bookReady", { n: ps.length }))}</p>
       <div class="rc-acts"><button class="btn-primary" id="bkPdf">⤓ ${esc(t("pt.bookPdf"))}</button><button class="btn-ghost" id="bkPrev">👁 ${esc(t("pt.bookPreview"))}</button>
         <button class="btn-ghost" id="bkBib">⤓ BibTeX</button><button class="btn-ghost" id="bkHtml">⤓ HTML</button></div>
+      ${overleafHTML()}
       <div id="bkFrameBox" hidden><iframe id="bkFrame" class="bk-frame" title="Book preview"></iframe></div>`;
     fancySelect($("#bkStyle"));
+    wireOverleaf(() => $("#bkStyle").value);
     const q = () => BOOK_OPTS.map(k => { const c = $(`[data-bo="${k}"]`); return `${k}=${c.checked && !c.disabled ? 1 : 0}`; }).join("&") + `&style=${$("#bkStyle").value}&lang=${state.lang === "hi" ? "hi" : "en"}`;
     $("#bkPdf").addEventListener("click", () => { toast(t("pt.bookMaking"), 7000); dlFrame().src = `/api/sci/library/projects/${pt.prid}/book/download?fmt=pdf&${q()}&_=${Date.now()}`; });
     $("#bkBib").addEventListener("click", () => { dlFrame().src = `/api/sci/library/projects/${pt.prid}/book/download?fmt=bib&_=${Date.now()}`; });

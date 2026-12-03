@@ -709,3 +709,20 @@ Object.assign(I18N.hi, {
   "pt.citeStyle": "उद्धरण शैली", "pt.bookReady": "{n} पेपर, वर्ष के क्रम में।", "pt.bookPdf": "PDF डाउनलोड", "pt.bookPreview": "पूर्वावलोकन",
   "pt.bookMaking": "PDF बन रही है… सेव करने की विंडो खुलेगी।"
 });
+
+Object.assign(I18N.en, {
+  "ovl.withDraft": "A ready-to-compile project: main.tex, your related-work section and a references.bib with matching keys.",
+  "ovl.noDraft": "A ready-to-compile project: main.tex and a references.bib with every paper in this project, to cite with \\cite{key}.",
+  "ovl.open": "Open in Overleaf", "ovl.zip": "Overleaf project (.zip)",
+  "ovl.opened": "Your web browser is opening Overleaf. If you are signed in there, the new project appears in your account.",
+  "ovl.noBrowser": "Could not open a web browser. Use the .zip instead: in Overleaf choose New Project → Upload Project.",
+  "ovl.zipHint": "In Overleaf: New Project → Upload Project, then choose this .zip. It compiles as is."
+});
+Object.assign(I18N.hi, {
+  "ovl.withDraft": "सीधे compile होने वाला प्रोजेक्ट: main.tex, आपका related-work खंड और मेल खाती keys वाला references.bib।",
+  "ovl.noDraft": "सीधे compile होने वाला प्रोजेक्ट: main.tex और इस प्रोजेक्ट के सभी पेपरों वाला references.bib, \\cite{key} से उद्धृत करें।",
+  "ovl.open": "Overleaf में खोलें", "ovl.zip": "Overleaf प्रोजेक्ट (.zip)",
+  "ovl.opened": "आपका वेब ब्राउज़र Overleaf खोल रहा है। यदि आप वहाँ साइन-इन हैं, तो नया प्रोजेक्ट आपके खाते में दिखेगा।",
+  "ovl.noBrowser": "वेब ब्राउज़र नहीं खुल सका। .zip का उपयोग करें: Overleaf में New Project → Upload Project चुनें।",
+  "ovl.zipHint": "Overleaf में: New Project → Upload Project, फिर यह .zip चुनें। यह सीधे compile होता है।"
+});
