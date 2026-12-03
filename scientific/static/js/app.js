@@ -158,6 +158,11 @@
   }
   $$(".tab").forEach(b => b.addEventListener("click", () => showView(b.dataset.view)));
   $("#seeAll").addEventListener("click", () => showView("papers"));
+  $$(".card[data-go]").forEach(c => {          // home feature cards open their page
+    const go = () => showView(c.dataset.go);
+    c.addEventListener("click", go);
+    c.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
+  });
 
   // ---------- Modals ----------
   const scrim = $("#scrim");

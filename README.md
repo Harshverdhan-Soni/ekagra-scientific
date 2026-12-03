@@ -7,7 +7,7 @@ interface language (English / हिंदी) and theme.
 | Mode | What it is for |
 |---|---|
 | **ekagra.** | *Study, not scroll.* Learn a topic from the single best YouTube video, with notes you can read instead, roadmaps, explanations and books (PDF). Everything below under "ekagra mode". |
-| **ekagra. *Scientific*** | *Read papers with focus.* A research-paper companion: Paper Roadmap, paper notes and Q&A with page links, paper + talk search, research library with BibTeX. **In development:** Phase 1, steps 1–5 are done (app shell; adding and reading papers; Paper Roadmap and comparisons; notes and Ask the paper; paper search). Plan: [`docs/project-brief.md`](docs/project-brief.md). |
+| **ekagra. *Scientific*** | *Read papers with focus.* A research-paper companion: Paper Roadmap, paper notes and Q&A with page links, paper + talk search, research library with BibTeX. **Phase 1 complete:** adding and reading papers; Paper Roadmap and two-paper comparison maps; notes and Ask the paper (English, Hindi, Hinglish); paper search by topic or problem (OpenAlex, arXiv, Semantic Scholar); explainer videos linked to sections; comparison tables of up to 4 papers; research library with projects and BibTeX. Plan: [`docs/project-brief.md`](docs/project-brief.md). |
 
 > This repo carries ekagra v6.8 as its base. The standalone ekagra app (its own repo) keeps working on
 > its own; this app installs separately, with its own "ekagra. Scientific" shortcut and taskbar icon.

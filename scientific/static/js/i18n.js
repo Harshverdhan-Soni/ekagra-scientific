@@ -584,3 +584,36 @@ Object.assign(I18N.hi, {
 
 Object.assign(I18N.en, { "fsel.search": "Type to filter…", "fsel.none": "Nothing matches." });
 Object.assign(I18N.hi, { "fsel.search": "छाँटने के लिए लिखें…", "fsel.none": "कुछ मेल नहीं खाता।" });
+
+Object.assign(I18N.en, {
+  "home.phase": "Phase 1 · complete",
+  "card.roadmap.t": "Paper Roadmap",
+  "card.roadmap.d": "Turn any paper into an interactive mind map: relevance to your research, a reuse kit, flags & gaps and a glossary, with every equation rendered. Put two papers on one comparison map.",
+  "card.notes.t": "Notes & Ask the paper",
+  "card.notes.d": "Notes on the key ideas, method, results and limits, and answers to your questions in English, हिंदी or Hinglish. Every claim cites its page and paragraph and opens the PDF there.",
+  "card.find.t": "Find papers",
+  "card.find.d": "Search by topic (latest and high-impact lists) or by the problem you want solved, in a suggested domain or across disciplines. From OpenAlex, arXiv and Semantic Scholar, with TLDRs and research branches.",
+  "card.video.t": "Explainer videos",
+  "card.video.d": "The best talk or walkthrough for each paper, honestly labelled, with the video's timeline linked to the paper's own sections: click a section to jump there.",
+  "card.compare.t": "Compare up to 4 papers",
+  "card.compare.d": "A side-by-side table of problem, approach, methodology, data, results, novelty and limits. Download as PDF, Excel or Markdown; every comparison is saved for offline use.",
+  "card.lib.t": "Research library",
+  "card.lib.d": "Projects, reading status, tags and your own notes, with BibTeX export from the publisher, arXiv or the paper itself.",
+  "card.go.papers": "Open your papers →", "card.go.search": "Go to Search →", "card.go.library": "Open the Library →"
+});
+Object.assign(I18N.hi, {
+  "home.phase": "चरण 1 · पूर्ण",
+  "card.roadmap.t": "पेपर रोडमैप",
+  "card.roadmap.d": "किसी भी पेपर को इंटरैक्टिव माइंड मैप में बदलें: आपके शोध से प्रासंगिकता, दोबारा उपयोग की सामग्री, कमियाँ और शब्दावली, हर समीकरण सुंदर रूप में। दो पेपरों को एक तुलना मानचित्र पर रखें।",
+  "card.notes.t": "नोट्स और पेपर से पूछें",
+  "card.notes.d": "मुख्य विचार, विधि, परिणाम और सीमाओं के नोट्स, और आपके प्रश्नों के उत्तर English, हिंदी या Hinglish में। हर दावा अपने पेज और पैराग्राफ का संदर्भ देता है और PDF वहीं खोलता है।",
+  "card.find.t": "पेपर खोजें",
+  "card.find.d": "विषय से (नवीनतम और उच्च-प्रभाव सूचियाँ) या जिस समस्या का हल चाहिए उससे खोजें, सुझाए गए क्षेत्र में या कई विषयों में। OpenAlex, arXiv और Semantic Scholar से, TLDR और शोध शाखाओं के साथ।",
+  "card.video.t": "व्याख्या वीडियो",
+  "card.video.d": "हर पेपर के लिए सबसे अच्छा व्याख्यान या walkthrough, ईमानदार लेबल के साथ; वीडियो की टाइमलाइन पेपर के खंडों से जुड़ी: किसी खंड पर क्लिक करें और वहीं पहुँचें।",
+  "card.compare.t": "4 पेपरों तक की तुलना",
+  "card.compare.d": "समस्या, दृष्टिकोण, कार्यप्रणाली, डेटा, परिणाम, नवीनता और सीमाओं की आमने-सामने तालिका। PDF, Excel या Markdown में डाउनलोड करें; हर तुलना ऑफ़लाइन उपयोग के लिए सहेजी जाती है।",
+  "card.lib.t": "रिसर्च लाइब्रेरी",
+  "card.lib.d": "प्रोजेक्ट, पढ़ने की स्थिति, टैग और आपके अपने नोट्स, प्रकाशक, arXiv या पेपर से BibTeX निर्यात के साथ।",
+  "card.go.papers": "अपने पेपर खोलें →", "card.go.search": "खोज पर जाएँ →", "card.go.library": "लाइब्रेरी खोलें →"
+});

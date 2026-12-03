@@ -680,3 +680,11 @@ pre.bib{white-space:pre-wrap;font:12.5px/1.5 ui-monospace,Consolas,monospace;bac
 .months-sel{min-width:210px}
 .months-sel .fsel-btn{background:var(--glyph-bg);border-color:color-mix(in srgb,var(--research) 45%,var(--line))}
 .fsel-opt{font-weight:400}.fsel-opt.sel{font-weight:600}
+/* home: feature cards (Phase 1 complete) */
+.cards.six{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.card[data-go]{cursor:pointer;display:flex;flex-direction:column;transition:border-color .15s,transform .15s,box-shadow .15s}
+.card[data-go]:hover{border-color:var(--research);transform:translateY(-2px);box-shadow:0 8px 20px rgba(0,0,0,.08)}
+.card[data-go]:focus-visible{outline:2.5px solid var(--research)}
+.card p{flex:1}
+.card-go{margin-top:12px;font-size:13.5px;font-weight:600;color:var(--research)}
+.pill.done{color:#16a34a;border-color:#16a34a66;background:color-mix(in srgb,#16a34a 10%,transparent)}
