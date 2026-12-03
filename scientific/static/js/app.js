@@ -761,7 +761,7 @@
   }
 
   // ---------- Search: by topic, or by problem ----------
-  const sr = { mode: "topic", domains: [], picked: new Set(), any: false, hasKey: true, busy: false, ctrl: null, result: null, err: "", ai: "" };
+  const sr = { mode: "topic", domains: [], picked: new Set(), any: true, hasKey: true, busy: false, ctrl: null, result: null, err: "", ai: "" };
   async function loadDomains() {
     try {
       const d = await api("/api/sci/search/domains");
@@ -773,13 +773,18 @@
     renderDomChips();
   }
   function renderDomChips() {
-    $("#domChips").innerHTML = `<button type="button" class="dchip any${sr.any ? " on" : ""}" data-d="*">${esc(t("srch.anyDomain"))}</button>`
-      + sr.domains.map(d => `<button type="button" class="dchip${sr.picked.has(d.id) && !sr.any ? " on" : ""}" data-d="${d.id}">${esc(d.label)}</button>`).join("");
+    $$(".anypick .apick").forEach(b => { const on = (b.dataset.any === "1") === !!sr.any; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); });
+    $("#domChips").classList.toggle("off", !!sr.any);
+    $("#domChips").innerHTML = sr.domains.map(d => `<button type="button" class="dchip${sr.picked.has(d.id) && !sr.any ? " on" : ""}" data-d="${d.id}">${esc(d.label)}</button>`).join("");
+    const n = sr.picked.size;
+    $("#domPickHint").textContent = sr.any ? t("srch.anyOnHint") : (n >= 2 ? t("srch.pickedN", { n }) : t("srch.pickMore", { n }));
+    $("#domPickHint").classList.toggle("warn-t", !sr.any && n < 2);
   }
+  $$(".anypick .apick").forEach(b => b.addEventListener("click", () => { sr.any = b.dataset.any === "1"; renderDomChips(); }));
   $("#domChips").addEventListener("click", (e) => {
     const b = e.target.closest(".dchip"); if (!b) return;
-    if (b.dataset.d === "*") { sr.any = !sr.any; if (sr.any) sr.picked.clear(); }
-    else { sr.any = false; sr.picked.has(b.dataset.d) ? sr.picked.delete(b.dataset.d) : sr.picked.add(b.dataset.d); }
+    sr.any = false;                       // picking a domain switches to "choose from the list"
+    sr.picked.has(b.dataset.d) ? sr.picked.delete(b.dataset.d) : sr.picked.add(b.dataset.d);
     renderDomChips();
   });
   $("#domOne").addEventListener("change", (e) => { $("#domOther").hidden = e.target.value !== "other"; if (!$("#domOther").hidden) $("#domOther").focus(); });

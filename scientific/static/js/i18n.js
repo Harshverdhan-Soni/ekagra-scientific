@@ -559,3 +559,16 @@ Object.assign(I18N.hi, {
   "lib.copy": "कॉपी", "lib.download": ".bib डाउनलोड", "lib.bibMaking": "BibTeX तैयार हो रहा है…", "lib.bibCopied": "BibTeX कॉपी हुआ।",
   "lib.bibInfo": "{n} पेपर: {a} प्रकाशक (Crossref) से, {b} arXiv से, {c} पेपर के विवरण से बने। जमा करने से पहले बने हुए जाँच लें।"
 });
+
+Object.assign(I18N.en, {
+  "srch.or": "or", "srch.anyDesc": "Search every field for papers that solve this problem.",
+  "srch.pickDomains": "Choose domains from the list", "srch.pickDesc": "Pick two or more; papers must span all of them.",
+  "srch.anyOnHint": "Searching any relevant domain. Click a domain below to choose specific ones instead.",
+  "srch.pickedN": "{n} domains chosen: papers must span all of them.", "srch.pickMore": "{n} chosen: pick at least two domains."
+});
+Object.assign(I18N.hi, {
+  "srch.or": "या", "srch.anyDesc": "हर क्षेत्र में वे पेपर खोजें जो यह समस्या हल करते हैं।",
+  "srch.pickDomains": "सूची से क्षेत्र चुनें", "srch.pickDesc": "दो या अधिक चुनें; पेपर सभी से जुड़े हों।",
+  "srch.anyOnHint": "कोई भी प्रासंगिक क्षेत्र खोजा जा रहा है। विशेष क्षेत्र चुनने के लिए नीचे किसी क्षेत्र पर क्लिक करें।",
+  "srch.pickedN": "{n} क्षेत्र चुने गए: पेपर सभी से जुड़े हों।", "srch.pickMore": "{n} चुना गया: कम से कम दो क्षेत्र चुनें।"
+});

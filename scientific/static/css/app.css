@@ -627,3 +627,17 @@ pre.bib{white-space:pre-wrap;font:12.5px/1.5 ui-monospace,Consolas,monospace;bac
 #prForm{display:flex;flex-direction:column;gap:10px}
 #prForm textarea{resize:vertical}
 .ml-row > button,.ml-row > .chips{justify-self:start}
+/* interdisciplinary: "any relevant domain" vs "choose domains" */
+.anypick{display:flex;align-items:stretch;gap:10px;margin:2px 0 12px;flex-wrap:wrap}
+.apick{flex:1;min-width:240px;display:flex;gap:10px;align-items:flex-start;text-align:left;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:10px 12px;cursor:pointer;font:inherit}
+.apick b{display:block;font-size:14.5px;color:var(--head)}
+.apick small{display:block;font-size:12.5px;color:var(--muted);margin-top:2px}
+.apick:hover{border-color:var(--research)}
+.apick.on{border-color:var(--research);background:var(--glyph-bg);box-shadow:0 0 0 3px color-mix(in srgb,var(--research) 18%,transparent)}
+.apick.on b{color:var(--sci)}
+.ap-dot{flex:none;width:16px;height:16px;border-radius:50%;border:2px solid var(--muted);margin-top:2px}
+.apick.on .ap-dot{border-color:var(--research);background:radial-gradient(var(--research) 0 45%,transparent 50%)}
+.ap-or{align-self:center;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.domchips.off{opacity:.45}
+.domchips.off .dchip:hover{opacity:1}
+.warn-t{color:#d97706!important}

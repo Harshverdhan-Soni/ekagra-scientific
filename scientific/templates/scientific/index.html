@@ -138,8 +138,17 @@
               <input id="domOther" type="text" data-i18n-ph="srch.otherPh" placeholder="Type the domain, e.g. Sanskrit linguistics" hidden>
             </div>
             <div id="scopeMulti" class="scope-box" hidden>
+              <div class="anypick" role="radiogroup">
+                <button type="button" class="apick" data-any="1" role="radio">
+                  <span class="ap-dot" aria-hidden="true"></span>
+                  <span><b data-i18n="srch.anyDomain">Any relevant domain</b><small data-i18n="srch.anyDesc">Search every field for papers that solve this problem.</small></span></button>
+                <span class="ap-or" data-i18n="srch.or">or</span>
+                <button type="button" class="apick" data-any="0" role="radio">
+                  <span class="ap-dot" aria-hidden="true"></span>
+                  <span><b data-i18n="srch.pickDomains">Choose domains from the list</b><small data-i18n="srch.pickDesc">Pick two or more; papers must span all of them.</small></span></button>
+              </div>
               <div class="domchips" id="domChips"></div>
-              <p class="hint small" data-i18n="srch.multiHint">Choose two or more domains (papers must span them), or "Any relevant domain".</p>
+              <p class="hint small" id="domPickHint"></p>
             </div>
           </div>
           <div class="srch-row">
