@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Key setup · {{ app_name }}</title>
+<link rel="icon" href="{{ url_for('static', filename='img/logo.svg') }}" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800&family=Instrument+Serif:ital@1&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v={{ version }}">
+<style>
+  .doc{max-width:860px;margin:0 auto;padding:34px 28px 48px}
+  .doc h1{font-size:30px;margin-bottom:6px}
+  .doc .lead{color:var(--muted);margin:0 0 26px}
+  .step{background:var(--white);border:1px solid var(--line);border-radius:12px;padding:18px 22px;margin-bottom:14px}
+  .step h2{font-size:18px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .step .badge{font-family:var(--f-mono);font-size:11px;text-transform:uppercase;letter-spacing:.05em;border-radius:6px;padding:2px 8px;border:1px solid var(--line);color:var(--muted)}
+  .step .badge.free{color:var(--success);border-color:var(--success)}
+  .step .badge.paid{color:var(--action);border-color:var(--action)}
+  .step ol{margin:10px 0 0;padding-left:20px}
+  .step li{margin:4px 0}
+  code{font-family:var(--f-mono);font-size:13px;background:var(--cream);border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+  .back{display:inline-block;margin-bottom:18px;font-weight:500}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/">
+    <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="" width="34" height="34">
+    <span class="wordmark"><span class="ek">ekagra<span class="dot">.</span></span> <span class="sci">Scientific</span></span>
+  </a>
+</header>
+<main class="doc">
+  <a class="back" href="/">← Back to the app</a>
+  <h1>Setting up your keys</h1>
+  <p class="lead">You need <b>one</b> AI key to start: Gemini is free and is the default. Groq is a free backup.
+    Open <b>Settings ⚙</b> in the app, paste the key and press <b>Save</b>. Keys are stored only in the
+    <code>.env</code> file on this computer and are never committed to git.</p>
+
+  <section class="step">
+    <h2>1. Gemini <span class="badge free">free · default</span></h2>
+    <ol>
+      <li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio → API keys</a> and sign in with a Google account.</li>
+      <li>Click <b>Create API key</b> and copy it.</li>
+      <li>In ekagra. <i>Scientific</i>, open Settings ⚙ and paste it into <b>Gemini API key</b>.</li>
+    </ol>
+  </section>
+
+  <section class="step">
+    <h2>2. Groq <span class="badge free">free · backup</span></h2>
+    <ol>
+      <li>Open <a href="https://console.groq.com/keys" target="_blank" rel="noopener">GroqCloud → API Keys</a> and sign in.</li>
+      <li>Click <b>Create API Key</b>, give it a name, copy it, and paste it into <b>Groq API key</b>.</li>
+      <li>The app uses <code>openai/gpt-oss-120b</code> (and <code>openai/gpt-oss-20b</code> for quick tasks).</li>
+    </ol>
+  </section>
+
+  <section class="step">
+    <h2>3. YouTube Data API <span class="badge free">free · for paper + video pairing</span></h2>
+    <ol>
+      <li>Open the <a href="https://console.cloud.google.com/" target="_blank" rel="noopener">Google Cloud Console</a> and create (or pick) a project.</li>
+      <li>Go to <b>APIs &amp; Services → Library</b>, search <b>YouTube Data API v3</b> and click <b>Enable</b>.</li>
+      <li>Go to <b>APIs &amp; Services → Credentials → Create credentials → API key</b>, copy it, and paste it into <b>YouTube Data API key</b>.</li>
+    </ol>
+  </section>
+
+  <section class="step">
+    <h2>4. Paper sources <span class="badge free">free</span></h2>
+    <ol>
+      <li><b>arXiv, OpenAlex and Crossref</b> need no key.</li>
+      <li><b>Unpaywall</b> (legal open-access PDFs) needs only your e-mail address in Settings.</li>
+      <li><b>Semantic Scholar</b> works without a key at a lower rate. For a higher rate, request a key from the
+        <a href="https://www.semanticscholar.org/product/api" target="_blank" rel="noopener">Semantic Scholar API page</a>.</li>
+    </ol>
+  </section>
+
+  <section class="step">
+    <h2>5. Ollama <span class="badge">optional · fully local</span></h2>
+    <ol>
+      <li>Install Ollama from <a href="https://ollama.com/download" target="_blank" rel="noopener">ollama.com</a>.</li>
+      <li>Pull a model in a terminal, for example <code>ollama pull qwen2.5:7b</code>.</li>
+      <li>In Settings, set <b>Ollama host</b> to <code>http://localhost:11434</code> and the model name. Use this to keep unpublished drafts on your PC.</li>
+    </ol>
+  </section>
+
+  <section class="step">
+    <h2>6. Claude <span class="badge paid">paid · optional</span></h2>
+    <ol>
+      <li>Open the <a href="https://console.anthropic.com/" target="_blank" rel="noopener">Anthropic Console</a>, add billing, then create a key under <b>API keys</b>.</li>
+      <li>Paste it into <b>Claude (Anthropic) API key</b>.</li>
+    </ol>
+  </section>
+</main>
+<footer class="footer">
+  <span>© {{ year }} Centre for Development of Advanced Computing (C-DAC). All rights reserved.</span>
+  <span class="sep">·</span>
+  <span>Developed by C-DAC Centre in North East</span>
+</footer>
+</body>
+</html>

@@ -1,0 +1,20 @@
+# Secrets and local data: never commit
+.env
+cache/
+library.json
+*.log
+logs/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# Build / OS
+dist/
+build/
+.DS_Store
+Thumbs.db
+desktop.ini

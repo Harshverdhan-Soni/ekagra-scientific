@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="ekagra. Scientific">
+  <rect width="64" height="64" rx="14" fill="#12263F"/>
+  <path d="M11 19.5c6.5-2.2 13.5-1.6 20 2.2V48c-6.5-3.6-13.5-4.2-20-2z" fill="#FFFFFF"/>
+  <path d="M53 19.5c-6.5-2.2-13.5-1.6-20 2.2V48c6.5-3.6 13.5-4.2 20-2z" fill="#C9D4E3"/>
+  <ellipse cx="32" cy="31" rx="24" ry="7.5" fill="none" stroke="#2B78E4" stroke-width="2.6" transform="rotate(-18 32 31)"/>
+  <circle cx="51" cy="51" r="4.6" fill="#F7931E"/>
+</svg>
