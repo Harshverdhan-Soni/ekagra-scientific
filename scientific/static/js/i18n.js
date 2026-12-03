@@ -240,3 +240,33 @@ Object.assign(I18N.hi, {
   "rm.unverified": "⚑ जाँचने योग्य संख्याएँ: {n}", "rm.partial": "केवल पेज 1–{a} (कुल {b}) पढ़े गए",
   "rm.by": "{n} द्वारा · {d}"
 });
+
+/* Roadmap | Compare */
+Object.assign(I18N.en, {
+  "rm.segOwn": "Roadmap", "rm.segCompare": "Compare",
+  "rm.timeBy": "Written by {n}.", "rm.minutes": "Takes 1–3 minutes.",
+  "rm.partialAny": "only the first pages were read",
+  "cmp.title": "Compare two papers",
+  "cmp.intro": "Both papers on one map: a shared spine of comparison points (problem, approach, data, results, limits…), paper A branching left and paper B right, with links between matching parts and flags where they disagree or neither covers something.",
+  "cmp.with": "Compare with", "cmp.choose": "Choose one of your papers…", "cmp.none": "No other papers yet: add one below",
+  "cmp.orAdd": "or add another paper:", "cmp.ask": "What do you want from the comparison? (optional)",
+  "cmp.ph": "e.g. which approach suits low-resource Indic QA, or what each would add to my method",
+  "cmp.go": "Compare papers", "cmp.pickFirst": "Choose the paper to compare with first.",
+  "cmp.ai": "Two full papers are long, so Gemini writes comparisons when a Gemini key is set. Takes 2–4 minutes.",
+  "cmp.making": "Comparing the papers…", "cmp.step.writeBy": "Writing the comparison with {n}",
+  "cmp.ready": "Comparison ready.", "cmp.vs": "Compared with", "cmp.new": "New comparison"
+});
+Object.assign(I18N.hi, {
+  "rm.segOwn": "Roadmap", "rm.segCompare": "तुलना",
+  "rm.timeBy": "{n} द्वारा लिखा जाएगा।", "rm.minutes": "1–3 मिनट लगते हैं।",
+  "rm.partialAny": "केवल शुरुआती पेज पढ़े गए",
+  "cmp.title": "दो पेपरों की तुलना",
+  "cmp.intro": "दोनों पेपर एक ही मैप पर: तुलना के बिंदुओं (समस्या, तरीका, डेटा, परिणाम, सीमाएँ…) की साझा रीढ़, बाईं ओर पेपर A और दाईं ओर पेपर B, मिलते हिस्सों के बीच links, और जहाँ वे असहमत हों या कोई भी किसी बात को न छुए वहाँ flags।",
+  "cmp.with": "इससे तुलना करें", "cmp.choose": "अपने पेपरों में से एक चुनें…", "cmp.none": "अभी कोई दूसरा पेपर नहीं: नीचे जोड़ें",
+  "cmp.orAdd": "या दूसरा पेपर जोड़ें:", "cmp.ask": "तुलना से आप क्या जानना चाहते हैं? (वैकल्पिक)",
+  "cmp.ph": "जैसे: कम-संसाधन Indic QA के लिए कौन-सा तरीका बेहतर है, या हर पेपर मेरे method में क्या जोड़ेगा",
+  "cmp.go": "पेपरों की तुलना करें", "cmp.pickFirst": "पहले तुलना के लिए पेपर चुनें।",
+  "cmp.ai": "दो पूरे पेपर लंबे होते हैं, इसलिए Gemini key होने पर तुलना Gemini लिखता है। 2–4 मिनट लगते हैं।",
+  "cmp.making": "पेपरों की तुलना हो रही है…", "cmp.step.writeBy": "{n} से तुलना लिखी जा रही है",
+  "cmp.ready": "तुलना तैयार है।", "cmp.vs": "इससे तुलना", "cmp.new": "नई तुलना"
+});

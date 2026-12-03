@@ -118,6 +118,14 @@ click away), and the AI reads the whole paper and returns the roadmap as data. T
 looks up every decimal, percentage and large number in the paper's text (headline numbers it cannot find are
 dropped; others are listed under Flags & gaps), escapes all text, and fills the template from
 `skills/paper-roadmap/SKILL.md`, so every roadmap looks the same. "page N" links in a node turn the PDF to that page.
+After the AI writes it, sections with fewer than 3 branches get one extra call for more, and maths left as plain
+text is marked up (kept only if the wording is unchanged); all maths is rendered and highlighted.
+
+**Compare two papers** (Roadmap tab → Compare): pick another of your papers, or add one by PDF or arXiv link, and
+optionally say what you want from the comparison. Both papers go on one map: a shared spine of comparison points,
+paper A branching left and paper B right, links between matching parts, and flags where they disagree, where results
+are not comparable, or where neither covers something. Page links open the right paper. Saved in `cache/sci/compare/`.
+
 Long papers that exceed the chosen AI's limits (Groq's free tier reads about 6 pages) are written by Gemini when a
 Gemini key is set. **Download** saves a standalone HTML copy (maths via MathJax online); in the app, maths uses the
 bundled KaTeX and works offline. Saved as `cache/sci/papers/<id>/roadmap.json`.
@@ -140,6 +148,7 @@ its APIs under `/api/sci/`, and its own templates, styles, scripts, fonts and ic
 | `/scientific/` | Scientific mode · `/scientific/setup` paper-sources guide |
 | `/api/sci/papers` | list · `POST /upload` (PDF) · `POST /arxiv` (link) · `GET/DELETE /<id>` · `GET /<id>/pdf` |
 | `/api/sci/papers/<id>/roadmap` | status · `POST` make (streams progress) · `/download` · page: `/scientific/roadmap/<id>` |
+| `/api/sci/compare` | `POST {a, b, focus}` make · `/<a>/<b>/download` · `DELETE /<a>/<b>` · page: `/scientific/compare/<a>/<b>` |
 
 ---
 

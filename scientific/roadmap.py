@@ -36,7 +36,8 @@ STRUCTURE
   prior work -> formulation -> each method stage -> theory -> setup -> results (2-3 sections if large)
   -> limits/future. "sec" is the paper's own section ref (e.g. "§4.2"). novel=true for sections holding
   the paper's own new contribution. "mn": a 1-2 word label for the 4-7 sections in "pipeline", else "".
-- leaves ("nodes"): 3-7 per section, split evenly between side "L" and "R". label: 2-7 words.
+- leaves ("nodes"): 3-7 per section (never fewer than 3; about 30-70 in total), split evenly between side "L"
+  and "R". label: 2-7 words.
   t: concept | method | model | eq | data | result.
 - body: 1-3 short paragraphs (2-5 sentences in total) explaining the node.
 - eqs: the paper's numbered equations for this node, with the paper's numbering ("Eq. 3") and LaTeX.
@@ -67,8 +68,13 @@ FLAGS & GAPS (check the paper against itself; report only what you verified)
 
 GLOSSARY: every acronym in the paper: {"abbr","full","node": id where it is best explained or ""}.
 
-MATHS: write maths as LaTeX. Inline maths inside text: \( ... \). Equations go in "eqs" (no delimiters).
-Never use $ signs. Remember to escape backslashes in JSON strings.
+MATHS (important): write EVERY mathematical expression as LaTeX inside \( ... \), wherever it appears:
+body, why, hook, thesis, flag text. This includes short ones. Examples:
+  "achieves a \(\tfrac{1}{2}(1 - 1/e)\) approximation"   (not "1/2(1-1/e)")
+  "runs in \(O(|V|^2 \log |V|)\) time"                     (not "O(|V|2 log |V|)")
+  "with budget \(T_{\max}\) and weights \(\alpha, \beta\)" (not "T_max", "alpha")
+Equations go in "eqs" as LaTeX without delimiters. A "snippet" that is maths is plain LaTeX without
+delimiters (it is rendered and copied as LaTeX). Never use $ signs. Escape backslashes in JSON strings.
 
 Return ONLY this JSON object (no markdown fences, no comments):
 {"short":"2-12 letters/digits naming the paper, e.g. GCPGRAPHRAG",
@@ -104,6 +110,56 @@ def build_prompt(meta: dict, pages: list[str], focus: str, limit: int) -> tuple[
             "Now return the roadmap JSON."), n
 
 
+COMPARE_SYSTEM = SYSTEM.split("STRUCTURE")[0].replace(
+    "You turn a research paper into a study roadmap", "You compare TWO research papers (A and B) as one study roadmap") + r"""
+STRUCTURE (a comparison graph)
+- sections: 6-10 spine nodes, each a point of comparison that fits these two papers, in a sensible order,
+  e.g. Problem, Core idea, Model/architecture, Theory, Data, Evaluation setup, Results, Cost/efficiency,
+  Limitations, When to use which. "sec" is a short tag ("Problem", "Results"). body: 1-3 short paragraphs
+  saying how A and B compare on this point: what is shared, what differs, which is stronger and why.
+  novel=true where one paper clearly goes beyond the other. "mn": 1-2 words for the 4-7 pipeline sections.
+- leaves ("nodes"): for every section 2-4 leaves from paper A ("paper":"A") and 2-4 from paper B
+  ("paper":"B"); if one paper says nothing on a point, add one leaf saying so. label: 2-7 words. t: concept |
+  method | model | eq | data | result. "p" = page number in THAT paper (from its own === Paper X, Page N ===
+  markers). body, eqs, table, hook as for a single paper; tables keep each paper's exact numbers.
+- links: connect each leaf to its counterpart in the other paper on the same point, and to related leaves.
+- pipeline: 4-7 section ids, the order to read the comparison.
+- stats: 3-6 headline numbers, each label starting "A:" or "B:" ({"v":"41%","l":"A: less context"}).
+- title: "A short name vs B short name". eyebrow: "Paper comparison · A first author Year · B first author Year".
+  thesis: 2-3 sentences on how the papers relate. citation: both references, "A: ...; B: ...".
+
+RELEVANCE to the reader's focus: as for one paper (rel on leaves of either paper, 15-35% of leaves).
+
+FLAGS & GAPS (verified only)
+- contradiction: the papers make claims that disagree.
+- numbers: results that look comparable but are not (different datasets, splits, metrics or budgets), or
+  claims that do not match their own tables.
+- missing: details one paper gives and the other omits, needed to compare fairly.
+- opportunity: problems neither paper solves, or ways to combine them, especially for the reader's focus.
+- links: the leaves involved (from both papers).
+
+GLOSSARY: acronyms from both papers.
+
+""" + "MATHS" + SYSTEM.split("MATHS", 1)[1].replace('"sections":[{"id":"s1","sec":"§1"', '"sections":[{"id":"s1","sec":"Problem"').replace(
+    '"nodes":[{"id":"n1","s":"s1","side":"L"', '"nodes":[{"id":"n1","s":"s1","paper":"A"')
+
+
+def build_compare_prompt(a: dict, pages_a: list[str], b: dict, pages_b: list[str], focus: str, limit: int):
+    """Both papers, each cut to its share of the limit. -> (prompt, pages of A read, pages of B read)."""
+    la, lb = sum(len(x) for x in pages_a) + 1, sum(len(x) for x in pages_b) + 1
+    share_a = max(int(limit * la / (la + lb)), limit // 4)
+    ta, na = paper_text(pages_a, share_a)
+    tb, nb = paper_text(pages_b, limit - min(share_a, len(ta)))
+    ta, tb = ta.replace("=== Page ", "=== Paper A, Page "), tb.replace("=== Page ", "=== Paper B, Page ")
+    def head(m, n, total, who):
+        cut = "" if n >= total else f" (only pages 1-{n} of {total} fit)"
+        return (f"PAPER {who}: {m.get('title','')}\nAuthors: {', '.join(m.get('authors') or [])}\n"
+                f"Year: {m.get('year') or ''}  Venue: {m.get('venue') or ''}{cut}\n")
+    prompt = (f"Reader's research focus: {focus}\n\n{head(a, na, len(pages_a), 'A')}{head(b, nb, len(pages_b), 'B')}\n"
+              f"{ta}\n\n{tb}\n\nNow return the comparison roadmap JSON.")
+    return prompt, na, nb
+
+
 # --------------------------------------------------------------------------- parse + repair
 def parse_json(text: str) -> dict:
     t = text.strip()
@@ -135,8 +191,9 @@ def _page(x, total) -> int | None:
         return None
 
 
-def normalise(d: dict, total_pages: int) -> tuple[dict, list[str]]:
+def normalise(d: dict, total_pages: int, compare: tuple[int, int] | None = None) -> tuple[dict, list[str]]:
     """Make the AI's JSON safe to render: unique ids, known types, links that exist, balanced sides.
+    For a comparison, `compare` = (pages of A, pages of B): leaves carry "paper": "A" (left) or "B" (right).
     Returns (clean data, list of repairs made)."""
     fixes = []
     secs, seen = [], set()
@@ -163,6 +220,12 @@ def normalise(d: dict, total_pages: int) -> tuple[dict, list[str]]:
             fixes.append(f"dropped node '{_s(n.get('label'),40)}' (unknown section)")
             continue
         t = n.get("t") if n.get("t") in TYPES else "concept"
+        paper = None
+        if compare:
+            paper = "B" if str(n.get("paper", "")).upper() == "B" or n.get("side") == "R" else "A"
+            side, pages_of = ("L", compare[0]) if paper == "A" else ("R", compare[1])
+        else:
+            side, pages_of = ("L" if n.get("side") == "L" else "R"), total_pages
         eqs = [{"tag": _s(e.get("tag"), 20), "tex": str(e.get("tex") or "").strip()[:1500]}
                for e in (n.get("eqs") or []) if isinstance(e, dict) and str(e.get("tex") or "").strip()][:4]
         tb = n.get("table") if isinstance(n.get("table"), dict) else None
@@ -178,9 +241,9 @@ def normalise(d: dict, total_pages: int) -> tuple[dict, list[str]]:
                    "snippet": str(rel.get("snippet") or "").strip()[:800]}
         else:
             rel = None
-        nodes.append({"id": nid, "s": s, "side": "L" if n.get("side") == "L" else "R", "t": t,
+        nodes.append({"id": nid, "s": s, "side": side, "t": t, "paper": paper,
                       "label": _s(n.get("label"), 70) or "Untitled", "novel": bool(n.get("novel")),
-                      "isnew": False, "p": _page(n.get("p"), total_pages), "body": _paras(n.get("body")),
+                      "isnew": False, "p": _page(n.get("p"), pages_of), "body": _paras(n.get("body")),
                       "eqs": eqs, "table": table, "hook": _s(n.get("hook"), 300),
                       "links": [_s(x, 20) for x in (n.get("links") or [])][:8], "rel": rel})
     ids = sec_ids | {n["id"] for n in nodes}
@@ -189,8 +252,8 @@ def normalise(d: dict, total_pages: int) -> tuple[dict, list[str]]:
         if len(good) != len(n["links"]):
             fixes.append("removed links to missing nodes")
         n["links"] = good
-    # keep each section's leaves on both sides
-    for s in secs:
+    # keep each section's leaves on both sides (a comparison keeps A left, B right)
+    for s in ([] if compare else secs):
         kids = [n for n in nodes if n["s"] == s["id"]]
         if len(kids) > 1 and len({k["side"] for k in kids}) == 1:
             for j, k in enumerate(kids):
@@ -220,6 +283,118 @@ def normalise(d: dict, total_pages: int) -> tuple[dict, list[str]]:
             "pipeline": pipeline, "flagsNote": _s(d.get("flagsNote"), 400),
             "sections": secs, "nodes": nodes, "flags": flags, "glossary": glossary}
     return data, sorted(set(fixes))
+
+
+# --------------------------------------------------------------------------- maths left as plain text
+MATHY = re.compile(r"\\[a-zA-Z]{2,}|[≤≥≈≠∑∏∫√∞±×∈∉∀∃∂∇λμσθαβγδεπφψωΩΔΣ]|\^|_\{|\b\d+/\d+\s*\(|\bO\(|\|[A-Za-z]\s?\||\(1\s*[-−]\s*1/e\)")
+TEXISH = re.compile(r"\\[a-zA-Z]+|[\^_]\{|[\^_][A-Za-z0-9]")
+
+
+def _outside_math(t: str) -> str:
+    return re.sub(r"\\\(.+?\\\)", " ", t)
+
+
+def is_tex(t: str) -> bool:
+    """A snippet written as LaTeX (rendered as maths, copied as LaTeX)."""
+    return bool(TEXISH.search(t or "")) and "\\(" not in t
+
+
+def bare_math(data: dict) -> list[tuple[tuple, str]]:
+    """Texts that still contain maths outside \\( \\): [(where, text)]."""
+    out = []
+    def chk(where, t):
+        if t and MATHY.search(_outside_math(t)):
+            out.append((where, t))
+    chk(("thesis",), data.get("thesis"))
+    for i, s in enumerate(data["sections"]):
+        for j, p in enumerate(s["body"]):
+            chk(("sections", i, "body", j), p)
+    for i, n in enumerate(data["nodes"]):
+        for j, p in enumerate(n["body"]):
+            chk(("nodes", i, "body", j), p)
+        chk(("nodes", i, "hook"), n.get("hook"))
+        if n.get("rel"):
+            chk(("nodes", i, "rel", "why"), n["rel"].get("why"))
+    for i, f in enumerate(data["flags"]):
+        chk(("flags", i, "body"), f.get("body"))
+    return out
+
+
+def _set(data, where, value):
+    obj = data
+    for k in where[:-1]:
+        obj = obj[k]
+    obj[where[-1]] = value
+
+
+MATH_FIX_SYSTEM = r"""Each item is a sentence or short paragraph from a study note about a research paper. Some maths in
+it is written as plain text. Rewrite each item with EVERY mathematical expression in LaTeX inside \( ... \)
+(e.g. "a 1/2(1-1/e) approximation" -> "a \(\tfrac{1}{2}(1 - 1/e)\) approximation"; "O(|V|2 log |V|)" ->
+"\(O(|V|^2 \log |V|)\)"; "T_max" -> "\(T_{\max}\)"). Keep every word and number exactly; change nothing else.
+Text already inside \( \) stays as it is. Return JSON: {"items":[{"i":0,"text":"..."}]} with the same i values."""
+
+
+def repair_math(data: dict, llm) -> int:
+    """One extra AI call for texts with maths left as plain text. Each repaired text is kept only if
+    its words and numbers are unchanged. -> number of texts repaired."""
+    from .papers import same_wording
+    todo = bare_math(data)[:60]
+    if not todo:
+        return 0
+    payload = json.dumps({"items": [{"i": k, "text": t} for k, (_, t) in enumerate(todo)]}, ensure_ascii=False)
+    try:
+        got = parse_json(llm(MATH_FIX_SYSTEM, payload, max_tokens=8000, json_mode=True)).get("items") or []
+    except Exception:  # noqa: BLE001  (the roadmap is still fine without this)
+        return 0
+    fixed = 0
+    for it in got:
+        try:
+            k, new = int(it.get("i")), _s(it.get("text"), 2500)
+        except (TypeError, ValueError):
+            continue
+        if 0 <= k < len(todo) and new and "\\(" in new and same_wording(todo[k][1], new):
+            _set(data, todo[k][0], new)
+            fixed += 1
+    return fixed
+
+
+# --------------------------------------------------------------------------- thin roadmaps
+EXPAND_SYSTEM = SYSTEM.split("Return ONLY this JSON object")[0] + r"""
+TASK NOW: a roadmap of this paper was started but some sections have too few leaves. Add leaves ONLY for the
+sections listed, so each listed section ends up with 3-6 leaves in total. Do not repeat existing leaves.
+Use new ids x1, x2, ... Link new leaves to existing ids where it makes sense.
+Return ONLY: {"nodes":[{"id":"x1","s":"<section id>","side":"L","t":"method","label":"...","p":3,
+"body":["..."],"eqs":[],"table":null,"hook":"","links":["n2"],"rel":null}]}"""
+
+
+def thin_sections(data: dict, minimum: int = 3) -> list[dict]:
+    return [s for s in data["sections"] if sum(1 for n in data["nodes"] if n["s"] == s["id"]) < minimum]
+
+
+def expand_prompt(data: dict, focus: str, paper: str, thin: list[dict]) -> str:
+    existing = [{"id": n["id"], "s": n["s"], "label": n["label"]} for n in data["nodes"]]
+    want = [{"id": s["id"], "sec": s["sec"], "title": s["title"],
+             "has": sum(1 for n in data["nodes"] if n["s"] == s["id"])} for s in thin]
+    return (f"Reader's research focus: {focus}\n\n"
+            f"Sections that need more leaves:\n{json.dumps(want, ensure_ascii=False)}\n\n"
+            f"Existing leaves (do not repeat):\n{json.dumps(existing, ensure_ascii=False)}\n\n"
+            f"The paper:\n{paper}\n\nNow return the JSON with the new leaves.")
+
+
+def merge_nodes(raw: dict, new_nodes: list) -> dict:
+    """Raw (un-normalised) roadmap dict with extra leaves appended, ids kept unique."""
+    have = {n.get("id") for n in raw.get("nodes") or []} | {s.get("id") for s in raw.get("sections") or []}
+    k = 1
+    for n in new_nodes or []:
+        if not isinstance(n, dict):
+            continue
+        while f"x{k}" in have:
+            k += 1
+        if n.get("id") in have or not n.get("id"):
+            n["id"] = f"x{k}"
+        have.add(n["id"])
+        raw.setdefault("nodes", []).append(n)
+    return raw
 
 
 # --------------------------------------------------------------------------- number check
@@ -287,7 +462,7 @@ def _text_with_math(t: str) -> str:
     return "".join(out)
 
 
-def _body(item: dict) -> str:
+def _body(item: dict, papers: dict | None = None) -> str:
     parts = []
     for e in item.get("eqs") or []:
         parts.append(f'<div class="eq"><span class="tag">{E(e["tag"])}</span>\\[{_tex(e["tex"])}\\]</div>')
@@ -299,29 +474,46 @@ def _body(item: dict) -> str:
                        for i, r in enumerate(tb["rows"]))
         parts.append(f'<div class="tbl"><table><tr>{head}</tr>{rows}</table></div>')
     if item.get("hook"):
-        parts.append(f'<div class="hook"><b>Memory hook</b>{E(item["hook"])}</div>')
+        parts.append(f'<div class="hook"><b>Memory hook</b>{_text_with_math(item["hook"])}</div>')
     if item.get("p"):
-        parts.append(f'<p class="srcp">Source: <a href="#" data-page="{int(item["p"])}">page {int(item["p"])} of the paper</a></p>')
+        pg = int(item["p"])
+        if papers and item.get("paper") in papers:
+            who = item["paper"]
+            parts.append(f'<p class="srcp">Source: <a href="#" data-page="{pg}" data-paper="{E(papers[who]["id"])}">'
+                         f'page {pg} of paper {who}</a></p>')
+        else:
+            parts.append(f'<p class="srcp">Source: <a href="#" data-page="{pg}">page {pg} of the paper</a></p>')
     return "".join(parts)
 
 
-def to_template_data(data: dict, focus: str) -> dict:
-    """The skill's PAPER object: every string escaped, bodies as HTML built here."""
+def _snippet(t: str) -> str:
+    """Snippets written as LaTeX are rendered as maths (the reuse kit still copies the LaTeX)."""
+    t = (t or "").strip()
+    return E(r"\(" + t + r"\)") if is_tex(t) else E(t)
+
+
+def to_template_data(data: dict, focus: str, papers: dict | None = None) -> dict:
+    """The skill's PAPER object: every string escaped, bodies as HTML built here.
+    `papers` (comparison only): {"A": {"id", "title"}, "B": {...}}."""
+    M = _text_with_math
     secs = [{"id": s["id"], "sec": E(s["sec"]), "title": E(s["title"]), "mn": E(s["mn"]), "novel": s["novel"],
              "body": _body(s)} for s in data["sections"]]
     nodes = []
     for n in data["nodes"]:
-        o = {"id": n["id"], "s": n["s"], "side": n["side"], "t": n["t"], "label": E(n["label"]),
-             "novel": n["novel"], "isnew": n["isnew"], "links": n["links"], "body": _body(n)}
+        label = n["label"]
+        if papers and n.get("paper"):
+            label = f'{n["paper"]} · {label}'
+        o = {"id": n["id"], "s": n["s"], "side": n["side"], "t": n["t"], "label": E(label),
+             "novel": n["novel"], "isnew": n["isnew"], "links": n["links"], "body": _body(n, papers)}
         if n["rel"]:
-            o["rel"] = {"level": n["rel"]["level"], "why": E(n["rel"]["why"]), "kind": E(n["rel"]["kind"]),
-                        "snippet": E(n["rel"]["snippet"])}
+            o["rel"] = {"level": n["rel"]["level"], "why": M(n["rel"]["why"]), "kind": E(n["rel"]["kind"]),
+                        "snippet": _snippet(n["rel"]["snippet"])}
         nodes.append(o)
     return {"short": data["short"], "title": E(data["title"]), "eyebrow": E(data["eyebrow"]),
-            "thesis": E(data["thesis"]), "focus": E(focus), "citation": E(data["citation"]),
-            "stats": [{"v": E(s["v"]), "l": E(s["l"])} for s in data["stats"]], "pipeline": data["pipeline"],
+            "thesis": M(data["thesis"]), "focus": E(focus), "citation": E(data["citation"]),
+            "stats": [{"v": E(s["v"]), "l": M(s["l"])} for s in data["stats"]], "pipeline": data["pipeline"],
             "flagsNote": E(data["flagsNote"]), "sections": secs, "nodes": nodes,
-            "flags": [{"kind": f["kind"], "title": E(f["title"]), "body": E(f["body"]), "links": f["links"]}
+            "flags": [{"kind": f["kind"], "title": M(f["title"]), "body": M(f["body"]), "links": f["links"]}
                       for f in data["flags"]],
             "glossary": [{"abbr": E(g["abbr"]), "full": E(g["full"]), "node": g["node"]} for g in data["glossary"]]}
 
@@ -336,33 +528,59 @@ def template() -> str:
 
 KATEX_SHIM = r"""<link rel="stylesheet" href="/static/katex/katex.min.css">
 <script src="/static/katex/katex.min.js"></script>
+<style>
+.mth{background:color-mix(in srgb,#2b78e4 12%,transparent);border-radius:5px;padding:1px 4px;margin:0 1px;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,#2b78e4 25%,transparent);white-space:nowrap}
+.mth .katex{font-size:1.04em}
+.snip .mth{background:none;box-shadow:none;white-space:normal;padding:0}
+.eq .katex-display{margin:.3em 0}
+</style>
 <script>
-/* MathJax stand-in: renders \( \) and \[ \] with the KaTeX bundled in the app (works offline). */
+/* MathJax stand-in: renders \( \) and \[ \] with the KaTeX bundled in the app (works offline);
+   inline maths is marked the same way as in the rest of ekagra. Scientific. */
 (function(){
   const dec=t=>{const a=document.createElement('textarea');a.innerHTML=t;return a.value};
   function render(el){
+    if(!el||!window.katex) return;
     el.innerHTML=el.innerHTML.replace(/\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)/g,(m,d,i)=>{
-      try{return katex.renderToString(dec(d!==undefined?d:i),{displayMode:d!==undefined,throwOnError:false,strict:'ignore'})}catch(e){return m}});
+      const disp=d!==undefined, tex=dec(disp?d:i);
+      try{const h=katex.renderToString(tex,{displayMode:disp,throwOnError:false,strict:'ignore'});
+          return disp?h:'<span class="mth" title="'+tex.replace(/"/g,'&quot;').replace(/</g,'&lt;')+'">'+h+'</span>'}catch(e){return m}});
   }
-  window.MathJax={typesetPromise:els=>{(els||[]).forEach(el=>el&&render(el));return Promise.resolve()}};
+  window.MathJax={typesetPromise:els=>{(els||[]).forEach(render);return Promise.resolve()}};
+  addEventListener('load',()=>['h-thesis','h-stats'].forEach(id=>render(document.getElementById(id))));
 })();
 </script>"""
 
 APP_SCRIPT = r"""<style>.srcp{font-size:13px;color:var(--muted)}.srcp a{color:var(--focus);font-weight:600}</style>
 <script>
-/* Inside ekagra. Scientific: "page N" links turn the PDF beside the roadmap to that page. */
+/* Inside ekagra. Scientific: "page N" links turn the PDF beside the roadmap to that page
+   (in a comparison, a page of the other paper opens that paper's PDF). */
 document.addEventListener('click',e=>{const a=e.target.closest('a[data-page]'); if(!a) return; e.preventDefault();
-  try{ if(window.parent&&window.parent!==window&&window.parent.sciShowPage){ window.parent.sciShowPage(+a.dataset.page); return } }catch(err){}
-  a.textContent='page '+a.dataset.page+' of the paper (open the PDF to see it)';});
+  const pg=+a.dataset.page, other=a.dataset.paper;
+  try{ const P=window.parent; if(P&&P!==window&&P.sciOpenPage){ P.sciOpenPage(other||null,pg); return } }catch(err){}
+  if(other) window.open('/api/sci/papers/'+other+'/pdf#page='+pg,'_blank');});
 </script>"""
 
 STANDALONE_SCRIPT = r"""<style>.srcp{font-size:13px;color:var(--muted)}</style>
 <script>document.addEventListener('click',e=>{const a=e.target.closest('a[data-page]'); if(a) e.preventDefault()});</script>"""
 
 
-def build_html(data: dict, focus: str, *, in_app: bool = True, theme: str = "light") -> str:
+COMPARE_CSS = """<style>
+.cmp-legend{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 14px;font-size:13px}
+.cmp-legend span{border:1.5px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--surface);max-width:48%}
+.cmp-legend .a{border-color:#0e7a6e}.cmp-legend .b{border-color:#6d3fd6;text-align:right}
+.cmp-legend b{font-family:var(--f-mono);font-size:11px;letter-spacing:.06em;margin-right:6px}
+.cmp-legend .a b{color:#0e7a6e}.cmp-legend .b b{color:#6d3fd6}
+.col.L .node.sub{border-left:5px solid #0e7a6e}.col.R .node.sub{border-right:5px solid #6d3fd6}
+@media (max-width:820px){.cmp-legend span{max-width:100%}}
+</style>"""
+
+
+def build_html(data: dict, focus: str, *, in_app: bool = True, theme: str = "light", papers: dict | None = None) -> str:
+    """The roadmap page. `papers` makes it a comparison: {"A": {"id", "title"}, "B": {...}}."""
     tpl = template()
-    payload = json.dumps(to_template_data(data, focus), ensure_ascii=False)
+    payload = json.dumps(to_template_data(data, focus, papers), ensure_ascii=False)
     payload = payload.replace("</", "<\\/").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
     a, b = "/*__PAPER_DATA_START__*/", "/*__PAPER_DATA_END__*/"
     i, j = tpl.index(a), tpl.index(b)
@@ -386,6 +604,11 @@ def build_html(data: dict, focus: str, *, in_app: bool = True, theme: str = "lig
     # split the page content into head (title, fonts, style) and body
     k = tpl.index('<div class="wrap">')
     head, body = tpl[:k], tpl[k:]
+    if papers:
+        legend = (f'<div class="cmp-legend"><span class="a"><b>LEFT · A</b>{E(papers["A"]["title"])}</span>'
+                  f'<span class="b"><b>RIGHT · B</b>{E(papers["B"]["title"])}</span></div>')
+        body = body.replace('<div class="wrap">', '<div class="wrap">' + legend, 1)
+        head += COMPARE_CSS
     extra = APP_SCRIPT if in_app else STANDALONE_SCRIPT
     return ("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
             "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\">\n"
@@ -393,7 +616,7 @@ def build_html(data: dict, focus: str, *, in_app: bool = True, theme: str = "lig
 
 
 # --------------------------------------------------------------------------- storage
-def save(folder: Path, data: dict, focus: str, by: str, pages_read: int, total: int, fixes, dropped, missing) -> dict:
+def save(path: Path, data: dict, focus: str, by: str, pages_read, total, fixes, dropped, missing, extra=None) -> dict:
     info = {"focus": focus, "by": by, "created": datetime.now().isoformat(timespec="seconds"),
             "pages_read": pages_read, "pages": total, "fixes": fixes, "dropped_stats": dropped,
             "unverified": [{"node": a, "num": b} for a, b in missing],
@@ -401,18 +624,24 @@ def save(folder: Path, data: dict, focus: str, by: str, pages_read: int, total: 
                        "relevant": sum(1 for n in data["nodes"] if n["rel"]),
                        "high": sum(1 for n in data["nodes"] if n["rel"] and n["rel"]["level"] == "high"),
                        "flags": len(data["flags"]), "glossary": len(data["glossary"])}}
-    (folder / "roadmap.json").write_text(json.dumps({"info": info, "data": data}, ensure_ascii=False), encoding="utf-8")
+    info.update(extra or {})
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"info": info, "data": data}, ensure_ascii=False), encoding="utf-8")
     return info
 
 
-def load(folder: Path) -> dict | None:
+def load(path: Path) -> dict | None:
+    """A saved roadmap: pass the paper folder (its roadmap.json) or the JSON file itself."""
+    path = Path(path)
+    if path.is_dir():
+        path = path / "roadmap.json"
     try:
-        return json.loads((folder / "roadmap.json").read_text(encoding="utf-8"))
+        return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
 
 
-def add_app_flags(data: dict, dropped: list[str], missing: list[tuple[str, str]], pages_read: int, total: int) -> None:
+def add_app_flags(data: dict, dropped: list[str], missing: list[tuple[str, str]], pages_read, total, math_fixed: int = 0) -> None:
     """Make the app's own checks visible in the Flags & gaps panel."""
     ids = {n["label"]: n["id"] for n in data["nodes"]}
     if missing:
@@ -428,6 +657,12 @@ def add_app_flags(data: dict, dropped: list[str], missing: list[tuple[str, str]]
                                          + "; ".join(dropped) + ".", "links": []})
     note = data.get("flagsNote") or ""
     app_note = "The app checked every id and link, and looked up each decimal, percentage and large number in the paper's text."
-    if pages_read < total:
+    if math_fixed:
+        app_note += f" Maths written as plain text was marked up in {math_fixed} place(s), wording checked unchanged."
+    if isinstance(pages_read, (list, tuple)):
+        for who, a, b in zip("AB", pages_read, total):
+            if a < b:
+                app_note += f" Only pages 1-{a} of {b} of paper {who} fitted the AI's limit."
+    elif pages_read < total:
         app_note += f" Only pages 1-{pages_read} of {total} fitted the AI's limit."
     data["flagsNote"] = (note + " " + app_note).strip()

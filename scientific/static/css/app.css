@@ -309,3 +309,21 @@ a.btn-ghost{text-decoration:none;color:var(--ink);display:inline-flex;align-item
 .rm-info .chk{color:var(--action)}
 .rm-frame{flex:1;width:100%;border:0;display:block;background:var(--card);min-height:0}
 .reader.nopdf .sp-pane.full{max-width:none}
+
+/* Roadmap | Compare switch, comparison form */
+.rm-seg{display:flex;gap:4px;padding:8px 10px;border-bottom:1px solid var(--line)}
+.rm-start .rm-seg,.rm-seg:first-child{margin:0}
+.sp-pane:not(.full) .rm-seg{border:0;padding:0 0 10px}
+.rm-seg button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:4px 14px;font-size:13px;cursor:pointer;color:var(--muted);line-height:20px}
+.rm-seg button.on{border-color:var(--research);color:var(--sci);background:var(--glyph-bg);font-weight:600}
+.rm-seg .n{display:inline-block;min-width:18px;border-radius:999px;background:var(--research);color:#fff;font-size:11px;padding:0 5px;margin-left:2px}
+.rm-ai{margin-top:12px}
+.cmp-pick{display:flex;align-items:center;gap:6px;flex:1 1 220px;min-width:0;color:var(--muted)}
+.cmp-pick select{min-width:0;flex:1;border:1px solid var(--line);border-radius:7px;padding:4px 6px;background:var(--card);color:var(--ink)}
+.rm-info .focus{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rm-info .focus b{color:var(--ink);font-weight:600}
+.cmp-a{margin:0 0 10px;font-weight:600;color:var(--head)}
+.tag.a,.tag.b{display:inline-block;font-family:var(--f-mono);font-size:11px;font-weight:700;border-radius:5px;padding:1px 6px;margin-right:4px;color:#fff;letter-spacing:0;text-transform:none}
+.tag.a{background:#0e7a6e}.tag.b{background:#6d3fd6}
+.cmp-b select{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px;color:var(--ink);background:var(--card)}
+.cmp-add{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:-4px 0 16px;font-size:13px;color:var(--muted)}

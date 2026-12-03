@@ -7,6 +7,7 @@ is specific to research papers. Pages live under /scientific/, APIs under /api/s
 from __future__ import annotations
 
 import json
+import re
 import time
 from datetime import datetime
 from pathlib import Path
@@ -15,7 +16,7 @@ from flask import Blueprint, Response, abort, jsonify, render_template, request,
 
 from . import papers, roadmap
 
-SCI_VERSION = "0.5"
+SCI_VERSION = "0.6"
 
 # Scientific-only settings (stored in the same .env as ekagra's).
 SECRET_KEYS = {"SEMANTIC_SCHOLAR_API_KEY"}
@@ -236,47 +237,95 @@ def _ai_error(who: str, e: Exception) -> str:
     return f"{who} could not write the roadmap ({t[:160]}). Try again."
 
 
+def _ev(kind, **d):
+    return json.dumps({"type": kind, **d}, ensure_ascii=False) + "\n"
+
+
+def _ai_text(use: str):
+    """A blocking AI call on a given service (for the smaller follow-up passes)."""
+    def call(system, prompt, max_tokens=8000, json_mode=False):
+        return "".join(c for c in _host["llm_stream"](system, prompt, max_tokens=max_tokens, use=use, json_mode=json_mode)
+                       if isinstance(c, str))
+    return call
+
+
+def _write_json(use, system, prompt, progress):
+    """Stream one AI answer, yielding progress events; returns the text via progress['text']."""
+    buf, n, last = [], 0, time.time()
+    for c in _host["llm_stream"](system, prompt, max_tokens=32_000, use=use, json_mode=True):
+        if isinstance(c, dict):
+            if c.get("switch"):
+                yield _ev("note", text=c["switch"])
+            continue
+        buf.append(c)
+        n += len(c)
+        if time.time() - last > 0.8:
+            last = time.time()
+            yield _ev("progress", chars=n)
+    progress["text"] = "".join(buf)
+
+
+def _finish(data, raw, pages_all, use, who, pages_read, totals, *, expand_ctx=None, compare=None):
+    """Shared checks after the AI has written a roadmap: add leaves to thin sections (single paper),
+    mark up maths left as plain text, check numbers, record the app's checks as flags."""
+    fixes_extra = []
+    if expand_ctx and roadmap.thin_sections(data):
+        thin = roadmap.thin_sections(data)
+        yield _ev("note", text=f"Adding branches to {len(thin)} thin section(s)…")
+        try:
+            got = roadmap.parse_json(_ai_text(use)(roadmap.EXPAND_SYSTEM, roadmap.expand_prompt(data, *expand_ctx, thin),
+                                                   max_tokens=16_000, json_mode=True))
+            raw = roadmap.merge_nodes(raw, got.get("nodes") or [])
+            data, fixes = roadmap.normalise(raw, totals, compare)
+            fixes_extra += fixes
+        except Exception:  # noqa: BLE001  (keep the roadmap as it is)
+            pass
+    fixed = 0
+    if roadmap.bare_math(data):
+        yield _ev("note", text="Marking up maths written as plain text…")
+        fixed = roadmap.repair_math(data, _ai_text(use))
+    dropped, missing = roadmap.check_numbers(data, pages_all)
+    roadmap.add_app_flags(data, dropped, missing, pages_read, totals if not compare else list(compare), fixed)
+    return data, fixes_extra, dropped, missing
+
+
 def roadmap_events(pid: str, focus: str):
-    ev = lambda kind, **d: json.dumps({"type": kind, **d}, ensure_ascii=False) + "\n"  # noqa: E731
     st = _store()
     meta, pages = st.get(pid), st.pages(pid)
     if meta.get("scanned") or not any(p.strip() for p in pages):
-        yield ev("error", code="scanned", message="This PDF has almost no readable text (it looks scanned), so a roadmap cannot be made yet.")
+        yield _ev("error", code="scanned", message="This PDF has almost no readable text (it looks scanned), so a roadmap cannot be made yet.")
         return
-    yield ev("step", step="read")
-    total_chars = sum(len(p) + 20 for p in pages)
-    use, limit, note = _roadmap_ai(total_chars + 9_000)
+    yield _ev("step", step="read")
+    use, limit, note = _roadmap_ai(sum(len(p) + 20 for p in pages) + 9_000)
     who = _name(use)
     prompt, pages_read = roadmap.build_prompt(meta, pages, focus, max(limit - 9_000, 8_000))
-    yield ev("step", step="write", by=who, note=note)
-    buf, n, last = [], 0, time.time()
+    yield _ev("step", step="write", by=who, note=note)
+    out = {}
     try:
-        for c in _host["llm_stream"](roadmap.SYSTEM, prompt, max_tokens=32_000, use=use, json_mode=True):
-            if isinstance(c, dict):
-                if c.get("switch"):
-                    yield ev("note", text=c["switch"])
-                continue
-            buf.append(c)
-            n += len(c)
-            if time.time() - last > 0.8:
-                last = time.time()
-                yield ev("progress", chars=n)
+        yield from _write_json(use, roadmap.SYSTEM, prompt, out)
     except Exception as e:  # noqa: BLE001
-        yield ev("error", code="ai", message=_ai_error(who, e))
+        yield _ev("error", code="ai", message=_ai_error(who, e))
         return
-    yield ev("step", step="check")
+    yield _ev("step", step="check")
     try:
-        data, fixes = roadmap.normalise(roadmap.parse_json("".join(buf)), len(pages))
+        raw = roadmap.parse_json(out["text"])
+        data, fixes = roadmap.normalise(raw, len(pages))
     except Exception:  # noqa: BLE001
-        yield ev("error", code="badjson",
-                 message=f"{who} returned a roadmap the app could not read (it may have been cut off). Try again.")
+        yield _ev("error", code="badjson",
+                  message=f"{who} returned a roadmap the app could not read (it may have been cut off). Try again.")
         return
-    dropped, missing = roadmap.check_numbers(data, pages)
-    roadmap.add_app_flags(data, dropped, missing, pages_read, len(pages))
-    info = roadmap.save(st.folder(pid), data, focus, who, pages_read, len(pages), fixes, dropped, missing)
+    paper_text, _ = roadmap.paper_text(pages, max(limit - 12_000, 8_000))
+    res = {}
+    def run():
+        res["v"] = yield from _finish(data, raw, pages, use, who, pages_read, len(pages),
+                                      expand_ctx=(focus, paper_text))
+    yield from run()
+    data, more, dropped, missing = res["v"]
+    info = roadmap.save(st.folder(pid) / "roadmap.json", data, focus, who, pages_read, len(pages),
+                        sorted(set(fixes + more)), dropped, missing)
     st.update(pid, roadmap=info["created"])
     _remember_focus(focus)
-    yield ev("done", info=info)
+    yield _ev("done", info=info)
 
 
 @api.get("/papers/<pid>/roadmap")
@@ -284,8 +333,10 @@ def roadmap_get(pid):
     if not _store().get(pid):
         return jsonify(error="Paper not found."), 404
     rm = roadmap.load(_store().folder(pid))
+    use, _, note = _roadmap_ai(sum(len(p) + 20 for p in _store().pages(pid)) + 9_000)
     return jsonify(roadmap=rm["info"] if rm else None, focuses=_load_prefs().get("focuses", []),
-                   general=roadmap.GENERAL_FOCUS)
+                   general=roadmap.GENERAL_FOCUS, ai={"by": _name(use), "note": note},
+                   compares=_compares_of(pid))
 
 
 @api.post("/papers/<pid>/roadmap")
@@ -319,11 +370,119 @@ def roadmap_download(pid):
     return Response(page, mimetype="text/html", headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
+# --------------------------------------------------------------------------- compare two papers
+def _cmp_path(a: str, b: str) -> Path:
+    return _host["cache_dir"] / "sci" / "compare" / f"{a}__{b}.json"
+
+
+def _compares_of(pid: str) -> list[dict]:
+    out = []
+    folder = _host["cache_dir"] / "sci" / "compare"
+    for f in sorted(folder.glob("*__*.json")) if folder.exists() else []:
+        a, _, b = f.stem.partition("__")
+        if pid not in (a, b):
+            continue
+        rm = roadmap.load(f)
+        other = _store().get(b if a == pid else a)
+        if rm and other:
+            out.append({"a": a, "b": b, "other": other["id"], "other_title": other.get("title", ""),
+                        "created": rm["info"]["created"], "focus": rm["info"]["focus"], "by": rm["info"]["by"],
+                        "counts": rm["info"]["counts"], "unverified": len(rm["info"].get("unverified", [])),
+                        "pages_read": rm["info"]["pages_read"], "pages": rm["info"]["pages"]})
+    return sorted(out, key=lambda x: x["created"], reverse=True)
+
+
+def compare_events(a: str, b: str, focus: str):
+    st = _store()
+    ma, mb = st.get(a), st.get(b)
+    pa, pb = st.pages(a), st.pages(b)
+    for m, pg in ((ma, pa), (mb, pb)):
+        if m.get("scanned") or not any(x.strip() for x in pg):
+            yield _ev("error", code="scanned", message=f"“{m.get('title','')}” has almost no readable text (it looks scanned), so it cannot be compared yet.")
+            return
+    yield _ev("step", step="read")
+    use, limit, note = _roadmap_ai(sum(len(x) + 30 for x in pa + pb) + 11_000)
+    who = _name(use)
+    prompt, na, nb = roadmap.build_compare_prompt(ma, pa, mb, pb, focus, max(limit - 11_000, 10_000))
+    if note:
+        note = note.replace("This paper is too long", "These two papers are too long").replace("only its first pages", "only their first pages")
+    yield _ev("step", step="write", by=who, note=note)
+    out = {}
+    try:
+        yield from _write_json(use, roadmap.COMPARE_SYSTEM, prompt, out)
+    except Exception as e:  # noqa: BLE001
+        yield _ev("error", code="ai", message=_ai_error(who, e).replace("the roadmap", "the comparison"))
+        return
+    yield _ev("step", step="check")
+    try:
+        raw = roadmap.parse_json(out["text"])
+        data, fixes = roadmap.normalise(raw, max(len(pa), len(pb)), compare=(len(pa), len(pb)))
+    except Exception:  # noqa: BLE001
+        yield _ev("error", code="badjson",
+                  message=f"{who} returned a comparison the app could not read (it may have been cut off). Try again.")
+        return
+    res = {}
+    def run():
+        res["v"] = yield from _finish(data, raw, pa + pb, use, who, [na, nb], max(len(pa), len(pb)),
+                                      compare=(len(pa), len(pb)))
+    yield from run()
+    data, more, dropped, missing = res["v"]
+    info = roadmap.save(_cmp_path(a, b), data, focus, who, [na, nb], [len(pa), len(pb)],
+                        sorted(set(fixes + more)), dropped, missing, extra={"a": a, "b": b})
+    _remember_focus(focus)
+    yield _ev("done", info=info)
+
+
+@api.post("/compare")
+def compare_make():
+    b = request.get_json(force=True) or {}
+    pa, pb = (b.get("a") or "").strip(), (b.get("b") or "").strip()
+    if pa == pb or not _store().get(pa) or not _store().get(pb):
+        return jsonify(error="Choose two different papers."), 400
+    focus = " ".join((b.get("focus") or "").split())[:400] or roadmap.GENERAL_FOCUS
+    return _stream(compare_events(pa, pb, focus))
+
+
+def _compare_html(a: str, b: str, in_app: bool):
+    st = _store()
+    rm = roadmap.load(_cmp_path(a, b))
+    if not rm or not st.get(a) or not st.get(b):
+        abort(404)
+    papers_ = {"A": {"id": a, "title": st.get(a).get("title", "")}, "B": {"id": b, "title": st.get(b).get("title", "")}}
+    return roadmap.build_html(rm["data"], rm["info"]["focus"], in_app=in_app, theme=request.args.get("theme", "light"),
+                              papers=papers_), rm
+
+
+@bp.get("/compare/<a>/<b>")
+def compare_page(a, b):
+    page, _ = _compare_html(a, b, True)
+    return Response(page, mimetype="text/html")
+
+
+@api.get("/compare/<a>/<b>/download")
+def compare_download(a, b):
+    page, rm = _compare_html(a, b, False)
+    return Response(page, mimetype="text/html",
+                    headers={"Content-Disposition": f'attachment; filename="{rm["data"]["short"].lower()}-comparison.html"'})
+
+
+@api.delete("/compare/<a>/<b>")
+def compare_delete(a, b):
+    f = _cmp_path(a, b)
+    if f.exists() and re.fullmatch(r"[0-9a-f]{16}", a) and re.fullmatch(r"[0-9a-f]{16}", b):
+        f.unlink()
+        return jsonify(ok=True)
+    return jsonify(error="Comparison not found."), 404
+
+
 @api.delete("/papers/<pid>")
 def paper_delete(pid):
     if not _store().get(pid):
         return jsonify(error="Paper not found."), 404
     _store().delete(pid)
+    folder = _host["cache_dir"] / "sci" / "compare"
+    for f in folder.glob(f"*{pid}*.json") if folder.exists() else []:
+        f.unlink(missing_ok=True)
     return jsonify(ok=True)
 
 
