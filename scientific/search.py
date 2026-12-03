@@ -480,3 +480,39 @@ def cached(folder: Path, key: str, max_age: int = 24 * 3600):
 def store_cache(folder: Path, key: str, data: dict) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     (folder / f"{key}.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+
+# --------------------------------------------------------------------------- domain suggestions for a problem
+SUGGEST_SYSTEM = """A researcher describes a problem. From the numbered list of research domains, pick the 1-3
+domains where papers solving it are most likely published, best first. Return ONLY JSON:
+{"ids": ["nlp", "ai"]}"""
+
+_SUGGEST_CACHE: dict[str, list[str]] = {}
+
+
+def suggest_domains(problem: str, llm=None) -> tuple[list[str], str]:
+    """(domain ids best first, 'ai' or 'words'). The AI picks; simple word overlap is the fallback."""
+    key = " ".join(problem.lower().split())[:600]
+    if key in _SUGGEST_CACHE:
+        return _SUGGEST_CACHE[key], "ai"
+    valid = {d["id"] for d in DOMAINS}
+    if llm:
+        try:
+            lst = "\n".join(f'{d["id"]}: {d["label"]}' for d in DOMAINS)
+            out = llm(SUGGEST_SYSTEM, f"DOMAINS\n{lst}\n\nPROBLEM\n{problem[:1500]}")
+            m = re.search(r"\{.*\}", out or "", re.S)
+            ids = [i for i in dict.fromkeys(json.loads(m.group(0)).get("ids") or []) if i in valid][:3] if m else []
+            if ids:
+                _SUGGEST_CACHE[key] = ids
+                return ids, "ai"
+        except Exception:  # noqa: BLE001  (fall back to words)
+            pass
+    words = set(re.findall(r"[a-z]{4,}", key))
+    scored = []
+    for d in DOMAINS:
+        dw = set(re.findall(r"[a-z]{4,}", (d["label"] + " " + d.get("hint", "")).lower()))
+        n = len(words & dw)
+        if n:
+            scored.append((n, d["id"]))
+    scored.sort(key=lambda x: -x[0])
+    return [i for _, i in scored[:3]], "words"

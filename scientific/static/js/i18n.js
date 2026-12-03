@@ -572,3 +572,12 @@ Object.assign(I18N.hi, {
   "srch.anyOnHint": "कोई भी प्रासंगिक क्षेत्र खोजा जा रहा है। विशेष क्षेत्र चुनने के लिए नीचे किसी क्षेत्र पर क्लिक करें।",
   "srch.pickedN": "{n} क्षेत्र चुने गए: पेपर सभी से जुड़े हों।", "srch.pickMore": "{n} चुना गया: कम से कम दो क्षेत्र चुनें।"
 });
+
+Object.assign(I18N.en, {
+  "srch.sugGroup": "✨ Suggested for your problem", "srch.allGroup": "All domains",
+  "srch.sugLabel": "Suggested for your problem:", "srch.sugBusy": "Finding domains that fit your problem…"
+});
+Object.assign(I18N.hi, {
+  "srch.sugGroup": "✨ आपकी समस्या के लिए सुझाए गए", "srch.allGroup": "सभी क्षेत्र",
+  "srch.sugLabel": "आपकी समस्या के लिए सुझाव:", "srch.sugBusy": "आपकी समस्या के अनुकूल क्षेत्र ढूँढे जा रहे हैं…"
+});

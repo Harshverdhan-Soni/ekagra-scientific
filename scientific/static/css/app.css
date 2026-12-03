@@ -641,3 +641,6 @@ pre.bib{white-space:pre-wrap;font:12.5px/1.5 ui-monospace,Consolas,monospace;bac
 .domchips.off{opacity:.45}
 .domchips.off .dchip:hover{opacity:1}
 .warn-t{color:#d97706!important}
+.domsug{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.ds-l{font-size:12.5px;font-weight:600;color:var(--research)}
+.dchip.sug{border-color:color-mix(in srgb,var(--research) 55%,transparent);border-style:dashed}

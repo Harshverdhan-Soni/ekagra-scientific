@@ -583,6 +583,18 @@ def search_domains():
                    has_key=bool(_host["cfg"]("OPENALEX_API_KEY")), ai=_name(_host["provider"]()))
 
 
+@api.post("/search/suggest-domains")
+def search_suggest_domains():
+    b = request.get_json(force=True) or {}
+    problem = " ".join(str(b.get("problem") or "").split())
+    if len(problem) < 20:
+        return jsonify(ids=[], by="")
+    def ask(system, prompt):
+        return _host["llm"](system, prompt, 200, fast=True, json_mode=True)
+    ids, how = search.suggest_domains(problem, ask)
+    return jsonify(ids=ids, by=_name(_host["provider"]()) if how == "ai" else "")
+
+
 def _mark_owned(items: list[dict]) -> None:
     """Results already in the user's papers carry their paper id."""
     st = _store()

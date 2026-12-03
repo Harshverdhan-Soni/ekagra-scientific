@@ -767,15 +767,53 @@
       const d = await api("/api/sci/search/domains");
       sr.domains = d.domains || []; sr.hasKey = d.has_key; sr.ai = d.ai;
     } catch { sr.domains = []; }
-    $("#domOne").innerHTML = `<option value="">${esc(t("srch.chooseDomain"))}</option>`
-      + sr.domains.map(d => `<option value="${d.id}">${esc(d.label)}</option>`).join("")
-      + `<option value="other">${esc(t("srch.otherDomain"))}</option>`;
+    fillDomOne();
     renderDomChips();
   }
+  // Domains suggested for the problem go to the top of the list (and first among the chips)
+  sr.suggested = []; sr.sugFor = ""; sr.sugBusy = false;
+  function fillDomOne() {
+    const sel = $("#domOne"), keep = sel.value;
+    const sug = sr.suggested.map(id => sr.domains.find(d => d.id === id)).filter(Boolean);
+    const opt = (d, star) => `<option value="${d.id}">${star ? "✨ " : ""}${esc(d.label)}</option>`;
+    sel.innerHTML = `<option value="">${esc(t("srch.chooseDomain"))}</option>`
+      + (sug.length ? `<optgroup label="${esc(t("srch.sugGroup"))}">${sug.map(d => opt(d, true)).join("")}</optgroup>`
+                     + `<optgroup label="${esc(t("srch.allGroup"))}">${sr.domains.filter(d => !sr.suggested.includes(d.id)).map(d => opt(d)).join("")}</optgroup>`
+                    : sr.domains.map(d => opt(d)).join(""))
+      + `<option value="other">${esc(t("srch.otherDomain"))}</option>`;
+    sel.value = keep;
+    const box = $("#domSug");
+    if (sr.sugBusy) { box.hidden = false; box.innerHTML = `<span class="hint small">✨ ${esc(t("srch.sugBusy"))}</span>`; return; }
+    box.hidden = !sug.length;
+    box.innerHTML = sug.length ? `<span class="ds-l">✨ ${esc(t("srch.sugLabel"))}</span>` + sug.map(d => `<button type="button" class="dchip${sel.value === d.id ? " on" : ""}" data-sug="${d.id}">${esc(d.label)}</button>`).join("") : "";
+  }
+  $("#domSug").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-sug]"); if (!b) return;
+    $("#domOne").value = b.dataset.sug; $("#domOther").hidden = true; fillDomOne();
+  });
+  let sugTimer = null, sugCtrl = null;
+  async function suggestDomains() {
+    const text = $("#srchP").value.trim();
+    if (text.length < 20 || text === sr.sugFor) return;
+    sr.sugFor = text; sr.sugBusy = true; fillDomOne();
+    if (sugCtrl) sugCtrl.abort();
+    const ctrl = sugCtrl = new AbortController();
+    try {
+      const r = await fetch("/api/sci/search/suggest-domains", { method: "POST", signal: ctrl.signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ problem: text }) });
+      const d = await r.json();
+      if (ctrl !== sugCtrl) return;
+      sr.suggested = d.ids || [];
+    } catch (e) { if (e.name === "AbortError") return; sr.suggested = []; }
+    sr.sugBusy = false; fillDomOne(); renderDomChips();
+  }
+  $("#srchP").addEventListener("input", () => { clearTimeout(sugTimer); sugTimer = setTimeout(suggestDomains, 1200); });
+  $("#srchP").addEventListener("blur", () => { clearTimeout(sugTimer); suggestDomains(); });
   function renderDomChips() {
     $$(".anypick .apick").forEach(b => { const on = (b.dataset.any === "1") === !!sr.any; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); });
     $("#domChips").classList.toggle("off", !!sr.any);
-    $("#domChips").innerHTML = sr.domains.map(d => `<button type="button" class="dchip${sr.picked.has(d.id) && !sr.any ? " on" : ""}" data-d="${d.id}">${esc(d.label)}</button>`).join("");
+    const sugg = sr.suggested || [];
+    const ordered = [...sugg.map(id => sr.domains.find(d => d.id === id)).filter(Boolean), ...sr.domains.filter(d => !sugg.includes(d.id))];
+    $("#domChips").innerHTML = ordered.map(d => `<button type="button" class="dchip${sr.picked.has(d.id) && !sr.any ? " on" : ""}${sugg.includes(d.id) ? " sug" : ""}" data-d="${d.id}"${sugg.includes(d.id) ? ` title="${esc(t("srch.sugLabel"))}"` : ""}>${sugg.includes(d.id) ? "✨ " : ""}${esc(d.label)}</button>`).join("");
     const n = sr.picked.size;
     $("#domPickHint").textContent = sr.any ? t("srch.anyOnHint") : (n >= 2 ? t("srch.pickedN", { n }) : t("srch.pickMore", { n }));
     $("#domPickHint").classList.toggle("warn-t", !sr.any && n < 2);
@@ -787,7 +825,7 @@
     sr.picked.has(b.dataset.d) ? sr.picked.delete(b.dataset.d) : sr.picked.add(b.dataset.d);
     renderDomChips();
   });
-  $("#domOne").addEventListener("change", (e) => { $("#domOther").hidden = e.target.value !== "other"; if (!$("#domOther").hidden) $("#domOther").focus(); });
+  $("#domOne").addEventListener("change", (e) => { $("#domOther").hidden = e.target.value !== "other"; if (!$("#domOther").hidden) $("#domOther").focus(); fillDomOne(); });
   $$('input[name="scope"]').forEach(r => r.addEventListener("change", () => {
     const multi = $('input[name="scope"]:checked').value === "multi";
     $("#scopeOne").hidden = multi; $("#scopeMulti").hidden = !multi;
