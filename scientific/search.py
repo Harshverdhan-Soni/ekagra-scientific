@@ -72,7 +72,7 @@ class SearchError(Exception):
 # --------------------------------------------------------------------------- OpenAlex
 SELECT = ("id,doi,display_name,publication_date,publication_year,type,cited_by_count,fwci,"
           "citation_normalized_percentile,authorships,primary_location,best_oa_location,open_access,"
-          "abstract_inverted_index,relevance_score")
+          "abstract_inverted_index,relevance_score,topics")
 
 
 def openalex(params: dict, key: str = "", email: str = "") -> list[dict]:
@@ -103,6 +103,70 @@ def openalex(params: dict, key: str = "", email: str = "") -> list[dict]:
     if r.status_code >= 400:
         raise SearchError("bad", f"OpenAlex could not run this search ({r.status_code}).")
     return r.json().get("results") or []
+
+
+def branches_from_topics(topics: list | None) -> list[dict]:
+    """A paper's research branches: the subfields of its OpenAlex topics, primary first (at most 3),
+    each with its field and the most specific topic."""
+    out, seen = [], set()
+    for tp in sorted(topics or [], key=lambda x: -(x.get("score") or 0)):
+        sub = (tp.get("subfield") or {}).get("display_name")
+        if not sub or sub in seen:
+            continue
+        seen.add(sub)
+        out.append({"name": sub, "field": (tp.get("field") or {}).get("display_name", ""),
+                    "topic": tp.get("display_name", ""), "score": round(tp.get("score") or 0, 3)})
+    return out[:3]
+
+
+# arXiv categories -> branch names (for preprints that only arXiv knows)
+ARXIV_CATS = {
+    "cs.AI": "Artificial Intelligence", "cs.LG": "Machine Learning", "cs.CL": "Computation and Language (NLP)",
+    "cs.CV": "Computer Vision and Pattern Recognition", "cs.CR": "Cryptography and Security", "cs.SE": "Software Engineering",
+    "cs.IR": "Information Retrieval", "cs.DB": "Databases", "cs.DC": "Distributed, Parallel and Cluster Computing",
+    "cs.NI": "Networking and Internet Architecture", "cs.RO": "Robotics", "cs.HC": "Human-Computer Interaction",
+    "cs.MA": "Multiagent Systems", "cs.NE": "Neural and Evolutionary Computing", "cs.PL": "Programming Languages",
+    "cs.DS": "Data Structures and Algorithms", "cs.CY": "Computers and Society", "cs.SI": "Social and Information Networks",
+    "cs.AR": "Hardware Architecture", "cs.ET": "Emerging Technologies", "cs.GT": "Computer Science and Game Theory",
+    "cs.MM": "Multimedia", "cs.SD": "Sound", "cs.SY": "Systems and Control", "cs.IT": "Information Theory",
+    "cs.LO": "Logic in Computer Science", "cs.CE": "Computational Engineering", "cs.DL": "Digital Libraries",
+    "stat.ML": "Machine Learning (Statistics)", "stat.ME": "Statistical Methodology", "stat.AP": "Applied Statistics",
+    "quant-ph": "Quantum Physics", "eess.AS": "Audio and Speech Processing", "eess.IV": "Image and Video Processing",
+    "eess.SP": "Signal Processing", "eess.SY": "Systems and Control", "math.OC": "Optimization and Control",
+    "math.ST": "Statistics Theory", "math.NA": "Numerical Analysis", "math.PR": "Probability", "math.CO": "Combinatorics",
+    "q-bio.QM": "Quantitative Methods (Biology)", "q-bio.NC": "Neurons and Cognition", "q-bio.GN": "Genomics",
+    "physics.med-ph": "Medical Physics", "physics.ao-ph": "Atmospheric and Oceanic Physics",
+    "econ.EM": "Econometrics", "q-fin.CP": "Computational Finance", "astro-ph.IM": "Astrophysics Instrumentation",
+}
+
+
+def branches_from_arxiv(cats: list[str]) -> list[dict]:
+    out, seen = [], set()
+    for c in cats:
+        name = ARXIV_CATS.get(c) or ARXIV_CATS.get(c.split(".")[0])
+        if name and name not in seen:
+            seen.add(name)
+            out.append({"name": name, "field": "arXiv " + c, "topic": "", "score": 0})
+    return out[:3]
+
+
+def lookup_branches(doi: str, arxiv: str, key: str = "", email: str = "") -> list[dict]:
+    """Branches of one paper from OpenAlex (a single-work lookup, which is free)."""
+    ref = f"doi:{doi}" if doi else (f"doi:10.48550/arxiv.{arxiv}" if arxiv else "")
+    if not ref:
+        return []
+    p = {"select": "id,topics"}
+    if key:
+        p["api_key"] = key
+    elif email:
+        p["mailto"] = email
+    try:
+        r = requests.get(f"{OPENALEX}/{ref}", params=p, timeout=TIMEOUT)
+        if r.status_code != 200:
+            return []
+        return branches_from_topics(r.json().get("topics"))
+    except (requests.RequestException, ValueError):
+        return []
 
 
 def abstract_text(inv: dict | None, limit: int = 1800) -> str:
@@ -137,7 +201,7 @@ def work_item(w: dict) -> dict:
         "pdf": oa.get("pdf_url") or "", "oa": bool((w.get("open_access") or {}).get("is_oa")),
         "url": f"https://doi.org/{doi}" if doi else (pl.get("landing_page_url") or w.get("id", "")),
         "abstract": abstract_text(w.get("abstract_inverted_index")), "src": ["OpenAlex"],
-        "rel": w.get("relevance_score") or 0,
+        "rel": w.get("relevance_score") or 0, "branches": branches_from_topics(w.get("topics")),
     }
 
 
@@ -169,6 +233,8 @@ def parse_arxiv_feed(xml_text: str) -> list[dict]:
         if not m:
             continue
         pub = e.findtext("a:published", "", ATOM)[:10]
+        prim = e.find("arxiv:primary_category", ATOM)
+        cats = ([prim.get("term")] if prim is not None else []) + [x.get("term") for x in e.findall("a:category", ATOM)]
         doi = (e.findtext("arxiv:doi", "", ATOM) or "").lower()
         out.append({
             "key": "arxiv:" + m.group(1), "title": sp(e.findtext("a:title", "", ATOM)),
@@ -178,6 +244,7 @@ def parse_arxiv_feed(xml_text: str) -> list[dict]:
             "top1": False, "top10": False, "doi": doi, "arxiv": m.group(1),
             "pdf": f"https://arxiv.org/pdf/{m.group(1)}", "oa": True, "url": f"https://arxiv.org/abs/{m.group(1)}",
             "abstract": sp(e.findtext("a:summary", "", ATOM))[:1800], "src": ["arXiv"], "rel": 0,
+            "branches": branches_from_arxiv([c for c in cats if c]),
         })
     return out
 
@@ -201,7 +268,7 @@ def merge(*lists) -> list[dict]:
                 for k in keys:
                     seen[k] = it
                 continue
-            for f in ("arxiv", "pdf", "abstract", "doi", "venue"):
+            for f in ("arxiv", "pdf", "abstract", "doi", "venue", "branches"):
                 if not hit.get(f) and it.get(f):
                     hit[f] = it[f]
             hit["src"] = sorted(set(hit["src"]) | set(it["src"]))

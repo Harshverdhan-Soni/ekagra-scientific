@@ -143,6 +143,7 @@
     $$(".tab").forEach(b => b.classList.toggle("active", b.dataset.view === tab));
     $$("section.view").forEach(s => { s.hidden = s.dataset.view !== name; });
     if (name === "search" && typeof sr !== "undefined" && sr.result && !sr.busy) renderResults();   // shows papers added since
+    if (typeof refreshCompareUI === "function" && state.cmp) refreshCompareUI();
     if (name !== "paper") {
       $("#pdfFrame").removeAttribute("src");
       try { [rm, nt, ak].forEach(x => x.ctrl && x.ctrl.abort()); } catch { /* not ready yet */ }
@@ -182,6 +183,7 @@
       <p class="au">${esc(authorsShort(p.authors))}</p>
       <p class="pm">${esc(bits)}</p>
       <button class="del" data-del="${p.id}" title="${esc(t("paper.delete"))}" aria-label="${esc(t("paper.delete"))}">×</button>
+      <div class="pc-acts">${cmpBtn("p:" + p.id, "lib:" + p.id)}</div>
     </article>`;
   }
   function renderPapers() {
@@ -193,12 +195,15 @@
     $("#seeAll").hidden = ps.length <= 6;
     $("#paperCount").textContent = ps.length ? t("papers.count", { n: ps.length }) : "";
     $("#paperCount").hidden = !ps.length;
+    if (state.cmp) refreshCompareUI();
   }
   async function loadPapers() {
     try { state.papers = (await api("/api/sci/papers")).papers || []; } catch { state.papers = []; }
     renderPapers();
   }
   function onGridClick(e) {
+    const cb = e.target.closest("[data-cmp]");
+    if (cb) { e.stopPropagation(); const p = state.papers.find(x => x.id === cb.dataset.src.slice(4)); if (p) toggleCompare(fromPaper(p)); return; }
     const del = e.target.closest("[data-del]");
     if (del) { e.stopPropagation(); deletePaper(del.dataset.del); return; }
     const card = e.target.closest(".pcard");
@@ -257,6 +262,7 @@
     row("about.authors", esc((p.authors || []).join(", ")));
     row("about.published", esc(p.published ? fmtDate(p.published) : (p.year || "")));
     row("about.venue", esc(p.venue));
+    if (p.branches && p.branches.length) row("about.branch", branchHTML(p.branches, true));
     if (p.arxiv_id) row("about.arxiv", link(`https://arxiv.org/abs/${p.arxiv_id}${p.arxiv_version || ""}`, `${p.arxiv_id}${p.arxiv_version || ""}`)
                                          + (p.category ? ` · ${esc(p.category)}` : ""));
     if (p.doi) row("about.doi", link(`https://doi.org/${p.doi}`, p.doi));
@@ -270,6 +276,18 @@
     const sw = $("#absSwitch");
     if (sw) sw.addEventListener("click", () => { state.absOriginal = !state.absOriginal; renderAbout(); });
     ensureAbstract(p);
+    ensureBranches(p);
+  }
+  async function ensureBranches(p) {
+    if (p.branches_checked || (p.branches && p.branches.length) || state.brTried === p.id) return;
+    state.brTried = p.id;
+    try {
+      const d = await api(`/api/sci/papers/${p.id}/branches`, {});
+      if (state.paper && state.paper.id === p.id && d.branches && d.branches.length) {
+        state.paper.branches = d.branches; state.paper.branches_checked = true; renderAbout();
+        const lp = state.papers.find(x => x.id === p.id); if (lp) lp.branches = d.branches;
+      }
+    } catch { /* not important */ }
   }
   function abstractHTML(p) {
     if (!p.abstract) return `<p class="abs none">${esc(t("about.noAbstract"))}</p>`;
@@ -812,9 +830,10 @@
       <h4><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title || t("paper.untitled"))}</a></h4>
       <p class="rc-meta">${esc(au)}${au ? " · " : ""}${x.venue ? `<i>${esc(x.venue)}</i> · ` : ""}${esc(when)}</p>
       <div class="bdgs">${badges.join("")}</div>
+      ${branchHTML(x.branches)}
       ${x.how ? `<p class="how"><b>${esc(t("srch.how"))}</b> ${esc(x.how)}</p>` : ""}
       ${x.abstract ? `<details><summary>${esc(t("paper.abstract"))}</summary><p>${esc(x.abstract)}</p></details>` : ""}
-      <div class="rc-acts">${act}<a class="btn-ghost small" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(t("srch.page"))} ↗</a></div>
+      <div class="rc-acts">${act}${cmpBtn("s:" + x.key, `${list}:${i}`)}<a class="btn-ghost small" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(t("srch.page"))} ↗</a></div>
     </article>`;
   }
   function renderResults() {
@@ -843,7 +862,130 @@
       return;
     }
     const op = e.target.closest("[data-open]");
-    if (op) openPaper(op.dataset.open);
+    if (op) { openPaper(op.dataset.open); return; }
+    const cb = e.target.closest("[data-cmp]");
+    if (cb) { const [list, i] = cb.dataset.src.split(":"); toggleCompare(fromSearch(sr.result[list][+i])); }
+  });
+
+  // ---------- Branches ----------
+  function branchHTML(brs, bare) {
+    if (!brs || !brs.length) return "";
+    const chips = brs.map((b, i) => `<span class="br${i === 0 ? " prim" : ""}" title="${esc([b.field, b.topic].filter(Boolean).join(" · "))}">${esc(b.name)}</span>`).join("");
+    return bare ? `<span class="brs">${chips}</span>` : `<div class="brs"><span class="brl">${esc(t("br.label"))}</span>${chips}</div>`;
+  }
+
+  // ---------- Compare up to 4 papers: tray + table ----------
+  const MAX_CMP = 4;
+  state.cmp = [];
+  const inCompare = (key) => state.cmp.some(x => x.key === key);
+  function cmpBtn(key, src) {
+    const on = inCompare(key);
+    return `<button class="btn-ghost small cmpb${on ? " on" : ""}" data-cmp="${esc(key)}" data-src="${esc(src)}">${on ? "✓ " + esc(t("cmp2.added")) : "+ " + esc(t("cmp2.add"))}</button>`;
+  }
+  function fromSearch(x) {
+    return { key: "s:" + x.key, pid: x.have || "", title: x.title, year: x.year, authors: x.authors, venue: x.venue,
+             cited: x.cited, branches: x.branches || [], abstract: x.abstract, url: x.url, doi: x.doi, arxiv: x.arxiv, pdf: x.pdf, src: x };
+  }
+  function fromPaper(p) {
+    return { key: "p:" + p.id, pid: p.id, title: p.title, year: p.year, authors: p.authors, venue: p.venue,
+             branches: p.branches || [], abstract: p.abstract, url: p.url || "" };
+  }
+  function toggleCompare(item) {
+    const i = state.cmp.findIndex(x => x.key === item.key || (item.pid && x.pid === item.pid));
+    if (i >= 0) state.cmp.splice(i, 1);
+    else if (state.cmp.length >= MAX_CMP) { toast(t("cmp2.max")); return; }
+    else state.cmp.push(item);
+    refreshCompareUI();
+  }
+  function refreshCompareUI() {
+    $$("[data-cmp]").forEach(b => {
+      const on = inCompare(b.dataset.cmp);
+      b.classList.toggle("on", on);
+      b.textContent = on ? "✓ " + t("cmp2.added") : "+ " + t("cmp2.add");
+    });
+    const tray = $("#cTray");
+    if (!state.cmp.length || state.view === "table") { tray.hidden = true; return; }
+    tray.hidden = false;
+    tray.innerHTML = `<span class="ct-l">${esc(t("cmp2.tray", { n: state.cmp.length, m: MAX_CMP }))}</span>
+      <div class="ct-items">${state.cmp.map(x => `<span class="ct-it" title="${esc(x.title)}">${esc((x.title || "").slice(0, 48))}${(x.title || "").length > 48 ? "…" : ""}<button data-rm="${esc(x.key)}" aria-label="Remove">×</button></span>`).join("")}</div>
+      <button class="btn-ghost small" id="ctClear">${esc(t("cmp2.clear"))}</button>
+      <button class="btn-primary small" id="ctGo" ${state.cmp.length < 2 ? "disabled" : ""}>${esc(t(state.cmp.length < 2 ? "cmp2.needTwo" : "cmp2.go", { n: state.cmp.length }))}</button>`;
+    $$("[data-rm]", tray).forEach(b => b.addEventListener("click", () => { state.cmp = state.cmp.filter(x => x.key !== b.dataset.rm); refreshCompareUI(); }));
+    $("#ctClear").addEventListener("click", () => { state.cmp = []; refreshCompareUI(); });
+    $("#ctGo").addEventListener("click", () => { state.tblFrom = state.view; showView("table"); tbl.result = null; $("#tblLang").value = state.lang === "hi" ? "hi" : "en"; makeTable(); });
+  }
+  const tbl = { busy: false, ctrl: null, result: null, items: [] };
+  $("#tblBack").addEventListener("click", () => { if (tbl.ctrl) tbl.ctrl.abort(); showView(state.tblFrom && state.tblFrom !== "table" ? state.tblFrom : "search"); refreshCompareUI(); });
+  $("#tblGo").addEventListener("click", () => makeTable(true));
+  async function makeTable(fresh) {
+    if (tbl.busy || state.cmp.length < 2) return;
+    tbl.items = state.cmp.map(x => ({ ...x }));
+    tbl.busy = true; tbl.ctrl = new AbortController();
+    $("#tblTitle").textContent = t("tbl.titleN", { n: tbl.items.length });
+    $("#tblOut").innerHTML = colsHTML(null);
+    const st = $("#tblStatus");
+    st.innerHTML = `<div class="srch-work"><ol class="steps" id="tblSteps">${["read", "write", "check"].map(x => `<li data-step="${x}">${esc(t("tbl.step." + x))}</li>`).join("")}</ol><p class="hint small" id="tblNote"></p></div>`;
+    const mark = (step) => { let seen = false; $$("#tblSteps li").forEach(li => { if (li.dataset.step === step) { li.className = "doing"; seen = true; } else if (!seen) li.className = "done"; }); };
+    let result = null;
+    try {
+      const resp = await fetch("/api/sci/table", { method: "POST", signal: tbl.ctrl.signal, headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items: tbl.items.map(x => ({ pid: x.pid, key: x.key, title: x.title, year: x.year, authors: x.authors, abstract: x.abstract, doi: x.doi })),
+                               focus: $("#tblFocus").value.trim(), lang: $("#tblLang").value, fresh: !!fresh }) });
+      if (!resp.ok) { const d = await resp.json().catch(() => ({})); throw new Error(d.error || resp.status); }
+      await readEvents(resp, (ev) => {
+        if (ev.type === "step") { mark(ev.step); if (ev.by) { const li = $('#tblSteps li[data-step="write"]'); if (li) li.textContent = t("tbl.step.writeBy", { n: ev.by }); } if (ev.note) $("#tblNote").textContent = ev.note; }
+        else if (ev.type === "note") $("#tblNote").textContent = ev.text;
+        else if (ev.type === "error") result = { error: ev.message };
+        else if (ev.type === "done") result = { table: ev.table };
+      });
+    } catch (e) { result = { error: e.name === "AbortError" ? t("rm.cancelled") : (e.message && isNaN(e.message) ? e.message : t("add.serverFail")) }; }
+    tbl.busy = false; tbl.ctrl = null; st.innerHTML = "";
+    if (result && result.table) { tbl.result = result.table; renderTable(); }
+    else st.innerHTML = `<p class="warn">${esc((result && result.error) || t("add.stopped"))}</p>`;
+  }
+  function colsHTML(tb) {
+    const heads = tbl.items.map((x, i) => {
+      const full = tb ? tb.papers[i].full : !!x.pid;
+      const act = x.pid ? `<button class="btn-ghost small" data-open="${esc(x.pid)}">${esc(t("tbl.openPaper"))}</button>`
+                        : (x.arxiv || x.pdf || x.doi) ? `<button class="btn-ghost small" data-tadd="${i}">${esc(t("tbl.addFull"))}</button>` : "";
+      return `<th class="pcol"><a href="${esc(x.url || "#")}" target="_blank" rel="noopener" class="pt">${esc(x.title || t("paper.untitled"))}</a>
+        <div class="pm">${esc([x.year, x.venue].filter(Boolean).join(" · "))}${x.cited !== undefined && x.cited !== null ? ` · ${esc(t("srch.cited", { n: fmtN(x.cited) }))}` : ""}</div>
+        ${branchHTML(x.branches, true)}
+        <div class="pf"><span class="bdg ${full ? "oa" : "abs"}">${esc(t(full ? "tbl.full" : "tbl.absOnly"))}</span> ${act}</div></th>`;
+    }).join("");
+    return `<div class="ctbl-wrap"><table class="ctbl"><thead><tr><th class="hcol"></th>${heads}</tr></thead>
+      <tbody>${tb ? tb.rows.map(r => `<tr><th class="hcol">${esc(r.core ? t("tbl.h." + r.key) : r.label)}${r.core ? "" : ` <span class="xtag">${esc(t("tbl.extra"))}</span>`}</th>
+        ${r.cells.map((c, i) => `<td class="${c === "Not stated" ? "ns" : ""}">${renderMath(c === "Not stated" ? t("tbl.notStated") : c)}${(r.flags && r.flags[i] && r.flags[i].length) ? `<span class="tflag" title="${esc(t("tbl.flagTip"))}">⚑ ${esc(r.flags[i].join(", "))}</span>` : ""}</td>`).join("")}</tr>`).join("")
+        : `<tr><td colspan="${tbl.items.length + 1}" class="hint">${esc(t("tbl.making"))}</td></tr>`}</tbody></table></div>`;
+  }
+  function renderTable() {
+    const tb = tbl.result; if (!tb) return;
+    const anyAbs = tb.papers.some(p => !p.full);
+    $("#tblOut").innerHTML = `${anyAbs ? `<p class="warn">${esc(t("tbl.absNote"))}</p>` : ""}${colsHTML(tb)}
+      <div class="tbl-sum"><h3>${esc(t("tbl.summary"))}</h3><p>${renderMath(tb.summary)}</p>
+        ${tb.choose.length ? `<h3>${esc(t("tbl.choose"))}</h3><ul>${tb.choose.map(c => `<li>${renderMath(c)}</li>`).join("")}</ul>` : ""}
+        <p class="hint small">${esc(t("rm.by", { n: tb.by, d: fmtDate(tb.created) }))}${tb.rows.some(r => (r.flags || []).some(f => f.length)) ? " · " + esc(t("tbl.flagNote")) : ""}</p>
+        <div class="rc-acts"><button class="btn-ghost small" id="tblMd">${esc(t("tbl.copyMd"))}</button>
+          <button class="btn-ghost small" id="tblXl">${esc(t("tbl.copyXl"))}</button>
+          <button class="btn-ghost small" id="tblRe">${esc(t("tbl.remake"))}</button></div></div>`;
+    $("#tblMd").addEventListener("click", () => copyText(tb.markdown));
+    $("#tblXl").addEventListener("click", () => {
+      const cell = (c) => `"${String(c).replace(/"/g, '""')}"`;
+      const lines = [["", ...tb.papers.map(p => p.title)], ...tb.rows.map(r => [r.core ? t("tbl.h." + r.key) : r.label, ...r.cells])];
+      copyText(lines.map(l => l.map(cell).join("\t")).join("\n"));
+    });
+    $("#tblRe").addEventListener("click", () => makeTable(true));
+  }
+  $("#tblOut").addEventListener("click", (e) => {
+    const op = e.target.closest("[data-open]"); if (op) { openPaper(op.dataset.open); return; }
+    const ad = e.target.closest("[data-tadd]");
+    if (ad) {
+      const x = tbl.items[+ad.dataset.tadd];
+      state.addingItem = x.src || null;
+      runAdd(x.arxiv ? "arxiv" : "link", x.title, () => fetch("/api/sci/search/add", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ item: { arxiv: x.arxiv, pdf: x.pdf, doi: x.doi, title: x.title, authors: x.authors, year: x.year, venue: x.venue, abstract: x.abstract, url: x.url, branches: x.branches } }) }));
+      state.tblAddKey = x.key;
+    }
   });
 
   // ---------- Resizable divider and Hide PDF (remembered between sessions) ----------
@@ -944,6 +1086,7 @@
           finished = true;
           $$("#addSteps li").forEach(li => li.className = "done");
           if (state.addingItem) { state.addingItem.have = ev.paper.id; state.addingItem = null; }
+          if (state.tblAddKey) { state.cmp.forEach(x => { if (x.key === state.tblAddKey) x.pid = ev.paper.id; }); state.tblAddKey = null; }
           setTimeout(async () => {
             hideModal();
             toast(ev.paper.existed ? t("add.existed") : t("add.added"));

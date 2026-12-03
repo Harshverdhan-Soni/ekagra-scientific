@@ -187,6 +187,7 @@ def salvage_json(text: str):
     if start < 0:
         return None, True
     stack, safe, in_str, esc = [], [], False, False
+    last, is_value = "", False          # last significant character; is the open string a value (not a key)?
     for i in range(start, len(t)):
         ch = t[i]
         if in_str:
@@ -196,10 +197,19 @@ def salvage_json(text: str):
                 esc = True
             elif ch == '"':
                 in_str = False
+                if is_value:            # a finished text value: also a safe place to cut
+                    safe.append((i + 1, tuple(stack)))
+                last = '"'
+            continue
+        if ch.isspace():
             continue
         if ch == '"':
             in_str = True
-        elif ch in "{[":
+            top = stack[-1] if stack else ""
+            is_value = (top == "{" and last == ":") or (top == "[" and last in "[,")
+            continue
+        last = ch
+        if ch in "{[":
             stack.append(ch)
         elif ch in "}]":
             if not stack:

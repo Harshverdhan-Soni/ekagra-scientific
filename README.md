@@ -126,6 +126,17 @@ optionally say what you want from the comparison. Both papers go on one map: a s
 paper A branching left and paper B right, links between matching parts, and flags where they disagree, where results
 are not comparable, or where neither covers something. Page links open the right paper. Saved in `cache/sci/compare/`.
 
+**Branches.** Each paper shows the branch (or branches) of science it belongs to, such as *Computer Science ›
+Artificial Intelligence*, on search results and in the paper's About section. They come from OpenAlex topics
+(arXiv categories as a fallback) and are looked up once per paper.
+
+**Compare up to 4 papers in a table.** Press **+ Compare** on any search result or paper card; a tray at the
+bottom collects up to 4. **Compare N papers** builds a table with one column per paper and rows for problem,
+approach, methodology, techniques/models, data, evaluation, key results, novelty, limitations and best suited for,
+plus up to 3 extra rows the AI judges important, a short summary and "which to use when". Papers in your library
+are read in full; others from their abstract (marked). Numbers not found in the paper are flagged. Copy as
+Markdown or for Excel. Saved in `cache/sci/tables/` for 30 days.
+
 Long papers that exceed the chosen AI's limits (Groq's free tier reads about 6 pages) are written by Gemini when a
 Gemini key is set. **Download** saves a standalone HTML copy (maths via MathJax online); in the app, maths uses the
 bundled KaTeX and works offline. Saved as `cache/sci/papers/<id>/roadmap.json`.

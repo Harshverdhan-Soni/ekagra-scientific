@@ -609,6 +609,7 @@ def link_events(store: Store, item: dict, email: str = ""):
     meta = {"title": item.get("title"), "authors": item.get("authors") or [], "year": item.get("year"),
             "published": item.get("date"), "venue": item.get("venue"), "doi": item.get("doi"),
             "abstract": item.get("abstract"), "url": item.get("url"), "source": "search",
+            "branches": item.get("branches") or [],
             "meta_from": "OpenAlex", "filename": _safe_name(item.get("title") or "paper") + ".pdf"}
     yield _ev("done", paper=store.add(pdf, pages, meta))
 

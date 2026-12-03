@@ -14,9 +14,9 @@ from pathlib import Path
 
 from flask import Blueprint, Response, abort, jsonify, render_template, request, send_file, stream_with_context
 
-from . import papers, qa, roadmap, search
+from . import papers, qa, roadmap, search, table
 
-SCI_VERSION = "0.9"
+SCI_VERSION = "0.10"
 
 # Scientific-only settings (stored in the same .env as ekagra's).
 SECRET_KEYS = {"SEMANTIC_SCHOLAR_API_KEY", "OPENALEX_API_KEY"}
@@ -646,6 +646,97 @@ def search_add():
     if clean["pdf"] and not str(clean["pdf"]).startswith(("http://", "https://")):
         clean["pdf"] = ""
     return _stream(papers.link_events(_store(), clean, _host["cfg"]("UNPAYWALL_EMAIL")))
+
+
+# --------------------------------------------------------------------------- branches of a saved paper
+@api.post("/papers/<pid>/branches")
+def paper_branches(pid):
+    """Research branches of a paper in the library, looked up once (OpenAlex single-work lookup is free;
+    arXiv categories are the fallback)."""
+    st = _store()
+    p = st.get(pid)
+    if not p:
+        return jsonify(error="Paper not found."), 404
+    if p.get("branches") or p.get("branches_checked"):
+        return jsonify(branches=p.get("branches") or [])
+    cfg = _host["cfg"]
+    br = search.lookup_branches(p.get("doi", ""), p.get("arxiv_id", ""), cfg("OPENALEX_API_KEY"), cfg("UNPAYWALL_EMAIL"))
+    if not br and p.get("category"):
+        br = search.branches_from_arxiv([p["category"]])
+    st.update(pid, branches=br, branches_checked=True)
+    return jsonify(branches=br)
+
+
+# --------------------------------------------------------------------------- comparison table (2-4 papers)
+def table_events(items: list[dict], focus: str, lang: str, fresh: bool):
+    st = _store()
+    papers_ = []
+    for it in items:
+        pid = it.get("pid") or it.get("have") or ""
+        meta = st.get(pid) if pid else None
+        if meta and not meta.get("scanned"):
+            pages, _ = _passages(pid)
+            papers_.append({"key": "p:" + pid, "title": meta.get("title", ""), "authors": meta.get("authors") or [],
+                            "year": meta.get("year"), "full": True, "text": "\n".join(pages)})
+        else:
+            ab = " ".join(str(it.get("abstract") or "").split())
+            papers_.append({"key": "s:" + str(it.get("key") or it.get("doi") or it.get("title", ""))[:120],
+                            "title": str(it.get("title") or "")[:300], "authors": list(it.get("authors") or [])[:5],
+                            "year": it.get("year"), "full": False,
+                            "text": f"Title: {it.get('title','')}\nAbstract: {ab or 'No abstract available.'}"})
+    folder = _host["cache_dir"] / "sci" / "tables"
+    ck = search.cache_key(sorted(p["key"] for p in papers_), [p["key"] for p in papers_], focus.lower(), lang)
+    if not fresh:
+        hit = search.cached(folder, ck, max_age=30 * 24 * 3600)
+        if hit:
+            yield _ev("done", table=hit, cached=True)
+            return
+    yield _ev("step", step="read")
+    total = sum(len(p["text"]) for p in papers_)
+    use, limit, note = _roadmap_ai(total + 8_000)
+    who = _name(use)
+    prompt = table.build_prompt(papers_, focus, lang, max(limit - 8_000, 8_000))
+    yield _ev("step", step="write", by=who, note=note.replace("This paper is", "These papers are").replace("the roadmap", "the table"))
+    system = table.system_prompt(lang, focus)
+    raw = None
+    for attempt in (1, 2):
+        out = {}
+        try:
+            yield from _write_json(use, system + (roadmap.RETRY_NOTE if attempt == 2 else ""), prompt, out)
+        except Exception as e:  # noqa: BLE001
+            yield _ev("error", code="ai", message=_ai_error(who, e, "the table"))
+            return
+        raw, cut = table.salvage(out.get("text", ""))
+        if isinstance(raw, dict) and isinstance(raw.get("cells"), dict) and raw["cells"]:
+            break
+        finish, model = _ai_last()
+        _save_debug("table", out.get("text", ""), finish, model)
+        why = roadmap.stop_reason_text(finish)
+        if attempt == 1:
+            yield _ev("note", text=f"{who} stopped early" + (f" because {why}" if why else "") + ". Trying once more…")
+        raw = None
+    if raw is None:
+        yield _ev("error", code="ai", message=f"{who} could not write the table twice in a row. Try again in a few minutes.")
+        return
+    yield _ev("step", step="check")
+    tbl = table.normalise(raw, len(papers_))
+    table.check(tbl, papers_)
+    tbl.update(by=who, created=qa.now(), focus=focus, lang=lang,
+               papers=[{"key": p["key"], "title": p["title"], "full": p["full"]} for p in papers_],
+               markdown="")
+    tbl["markdown"] = table.to_markdown(tbl, papers_)
+    search.store_cache(folder, ck, tbl)
+    yield _ev("done", table=tbl)
+
+
+@api.post("/table")
+def table_make():
+    b = request.get_json(force=True) or {}
+    items = [x for x in (b.get("items") or []) if isinstance(x, dict)][:4]
+    if len(items) < 2:
+        return jsonify(error="Choose at least two papers to compare."), 400
+    focus = " ".join((b.get("focus") or "").split())[:300]
+    return _stream(table_events(items, focus, _lang(b.get("lang")), bool(b.get("fresh"))))
 
 
 # --------------------------------------------------------------------------- compare two papers

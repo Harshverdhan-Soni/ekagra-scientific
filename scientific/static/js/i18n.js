@@ -381,3 +381,43 @@ Object.assign(I18N.hi, {
 
 Object.assign(I18N.en, { "rm.cut": "incomplete: the AI stopped early (Remake to try again)" });
 Object.assign(I18N.hi, { "rm.cut": "अधूरा: AI बीच में रुक गया (फिर से बनाएँ)" });
+
+/* Branches and the comparison table */
+Object.assign(I18N.en, {
+  "br.label": "Branch:", "about.branch": "Branch",
+  "cmp2.add": "Compare", "cmp2.added": "In compare", "cmp2.max": "You can compare up to 4 papers at a time.",
+  "cmp2.tray": "Compare ({n}/{m}):", "cmp2.clear": "Clear", "cmp2.go": "Compare {n} papers", "cmp2.needTwo": "Add one more",
+  "tbl.back": "Back", "tbl.title": "Compare papers", "tbl.titleN": "Comparing {n} papers",
+  "tbl.focus": "What matters to you? (optional)", "tbl.focusPh": "e.g. which suits low-resource Indic languages",
+  "tbl.go": "Make table again", "tbl.making": "The table appears here…",
+  "tbl.step.read": "Reading the papers", "tbl.step.write": "Writing the table", "tbl.step.writeBy": "Writing the table with {n}",
+  "tbl.step.check": "Checking numbers against each paper",
+  "tbl.full": "Full text", "tbl.absOnly": "Abstract only", "tbl.openPaper": "Open", "tbl.addFull": "Add for full text",
+  "tbl.absNote": "Some papers are compared from their abstract only, so many cells say \"Not stated\". Add them to your papers (button under the title) and make the table again for a full-text comparison.",
+  "tbl.h.problem": "Problem addressed", "tbl.h.approach": "Approach / key idea", "tbl.h.method": "Methodology & techniques",
+  "tbl.h.models": "Models, architecture & tools", "tbl.h.data": "Data & datasets", "tbl.h.evaluation": "Evaluation (metrics & baselines)",
+  "tbl.h.results": "Key results", "tbl.h.novelty": "Novelty / contribution", "tbl.h.limits": "Limitations", "tbl.h.suited": "Best suited for",
+  "tbl.extra": "specific", "tbl.notStated": "Not stated",
+  "tbl.flagTip": "This number was not found in the paper's text. Check it.", "tbl.flagNote": "⚑ marks numbers not found in the paper's text",
+  "tbl.summary": "How they differ", "tbl.choose": "Which to choose when",
+  "tbl.copyMd": "Copy as Markdown", "tbl.copyXl": "Copy for Excel", "tbl.remake": "Make again"
+});
+Object.assign(I18N.hi, {
+  "br.label": "शाखा:", "about.branch": "शाखा",
+  "cmp2.add": "तुलना में जोड़ें", "cmp2.added": "तुलना में", "cmp2.max": "एक बार में अधिकतम 4 पेपरों की तुलना हो सकती है।",
+  "cmp2.tray": "तुलना ({n}/{m}):", "cmp2.clear": "हटाएँ", "cmp2.go": "{n} पेपरों की तुलना करें", "cmp2.needTwo": "एक और जोड़ें",
+  "tbl.back": "वापस", "tbl.title": "पेपरों की तुलना", "tbl.titleN": "{n} पेपरों की तुलना",
+  "tbl.focus": "आपके लिए क्या महत्वपूर्ण है? (वैकल्पिक)", "tbl.focusPh": "जैसे: कम-संसाधन भारतीय भाषाओं के लिए कौन-सा उपयुक्त है",
+  "tbl.go": "तालिका फिर से बनाएँ", "tbl.making": "तालिका यहाँ दिखेगी…",
+  "tbl.step.read": "पेपर पढ़े जा रहे हैं", "tbl.step.write": "तालिका लिखी जा रही है", "tbl.step.writeBy": "{n} से तालिका लिखी जा रही है",
+  "tbl.step.check": "संख्याएँ हर पेपर से जाँची जा रही हैं",
+  "tbl.full": "पूरा पाठ", "tbl.absOnly": "केवल सार", "tbl.openPaper": "खोलें", "tbl.addFull": "पूरे पाठ के लिए जोड़ें",
+  "tbl.absNote": "कुछ पेपरों की तुलना केवल उनके सार से हुई है, इसलिए कई खानों में \"नहीं बताया\" है। उन्हें अपने पेपरों में जोड़ें (शीर्षक के नीचे बटन) और पूरे पाठ से तुलना के लिए तालिका फिर से बनाएँ।",
+  "tbl.h.problem": "समस्या", "tbl.h.approach": "दृष्टिकोण / मुख्य विचार", "tbl.h.method": "कार्यप्रणाली और तकनीकें",
+  "tbl.h.models": "मॉडल, आर्किटेक्चर और टूल", "tbl.h.data": "डेटा और डेटासेट", "tbl.h.evaluation": "मूल्यांकन (मेट्रिक्स और बेसलाइन)",
+  "tbl.h.results": "मुख्य परिणाम", "tbl.h.novelty": "नवीनता / योगदान", "tbl.h.limits": "सीमाएँ", "tbl.h.suited": "किसके लिए सबसे उपयुक्त",
+  "tbl.extra": "विशेष", "tbl.notStated": "नहीं बताया",
+  "tbl.flagTip": "यह संख्या पेपर के पाठ में नहीं मिली। जाँच लें।", "tbl.flagNote": "⚑ पेपर के पाठ में न मिली संख्याएँ दर्शाता है",
+  "tbl.summary": "वे कैसे भिन्न हैं", "tbl.choose": "कब कौन-सा चुनें",
+  "tbl.copyMd": "Markdown के रूप में कॉपी", "tbl.copyXl": "Excel के लिए कॉपी", "tbl.remake": "फिर से बनाएँ"
+});

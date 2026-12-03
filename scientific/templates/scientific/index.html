@@ -160,6 +160,23 @@
     </div>
   </section>
 
+  <!-- COMPARISON TABLE (2-4 papers) -->
+  <section class="view" data-view="table" hidden>
+    <div class="container wide-tbl">
+      <button class="btn-link" id="tblBack">← <span data-i18n="tbl.back">Back</span></button>
+      <div class="section-head"><h2 id="tblTitle" data-i18n="tbl.title">Compare papers</h2></div>
+      <div class="tbl-controls">
+        <label class="field grow"><span data-i18n="tbl.focus">What matters to you? (optional)</span>
+          <input id="tblFocus" type="text" data-i18n-ph="tbl.focusPh" placeholder="e.g. which suits low-resource Indic languages"></label>
+        <label class="field"><span data-i18n="ask.langTip">Language</span>
+          <select id="tblLang"><option value="en">English</option><option value="hi">हिंदी</option><option value="hinglish">Hinglish</option></select></label>
+        <button class="btn-primary" id="tblGo" data-i18n="tbl.go">Make table</button>
+      </div>
+      <div id="tblStatus"></div>
+      <div id="tblOut"></div>
+    </div>
+  </section>
+
   <!-- PAPERS -->
   <section class="view" data-view="papers" hidden>
     <div class="container">
@@ -313,6 +330,7 @@
 <div class="dropzone" id="dropZone" hidden><div><span aria-hidden="true">⬇</span><p data-i18n="drop.text">Drop the PDF to add it to your papers</p></div></div>
 
 <div class="citepop" id="citePop" role="dialog" hidden></div>
+<div class="ctray" id="cTray" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script>window.SCI = {ui: "{{ ui }}", theme: "{{ theme }}"};</script>
