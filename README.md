@@ -7,7 +7,7 @@ interface language (English / हिंदी) and theme.
 | Mode | What it is for |
 |---|---|
 | **ekagra.** | *Study, not scroll.* Learn a topic from the single best YouTube video, with notes you can read instead, roadmaps, explanations and books (PDF). Everything below under "ekagra mode". |
-| **ekagra. *Scientific*** | *Read papers with focus.* A research-paper companion: Paper Roadmap, paper notes and Q&A with page links, paper + talk search, research library with BibTeX. **In development:** Phase 1, steps 1–4 are done (app shell; adding and reading papers; Paper Roadmap and comparisons; notes and Ask the paper). Plan: [`docs/project-brief.md`](docs/project-brief.md). |
+| **ekagra. *Scientific*** | *Read papers with focus.* A research-paper companion: Paper Roadmap, paper notes and Q&A with page links, paper + talk search, research library with BibTeX. **In development:** Phase 1, steps 1–5 are done (app shell; adding and reading papers; Paper Roadmap and comparisons; notes and Ask the paper; paper search). Plan: [`docs/project-brief.md`](docs/project-brief.md). |
 
 > This repo carries ekagra v6.8 as its base. The standalone ekagra app (its own repo) keeps working on
 > its own; this app installs separately, with its own "ekagra. Scientific" shortcut and taskbar icon.
@@ -138,6 +138,17 @@ Notes are written in English, Hindi or Hinglish (each saved separately) and stre
 use Gemini, like the roadmap. Ask works with any AI service: when the paper is too long for it (Groq), the most relevant
 passages are found first. Follow-up questions see the earlier turns; the conversation is saved per paper.
 
+**Search** (Search tab, or type a topic in the Home search box) finds papers in two lists: **Latest** (newest
+first, from the chosen window) and **High impact** (most cited; a badge marks papers in the top 1% or 10% of their
+field, normalised by year and type). Two ways to search:
+- **By topic**: OpenAlex keyword search plus the newest arXiv preprints.
+- **By problem**: describe the problem; choose **one domain** (from about 30, or type another) or
+  **interdisciplinary** (two or more domains a paper must span, widened if too few do, or "any relevant domain").
+  The AI turns the problem into searches, OpenAlex keyword and meaning-based search run within that scope, and the
+  AI then keeps only papers that address the problem, each with one line on how.
+**Add & open** imports a result (arXiv, or its legal open-access PDF via OpenAlex/Unpaywall). A free OpenAlex key
+(Settings) raises the daily allowance from about 100 to about 1,000 searches; results are kept for a day.
+
 Saved papers live in `cache/sci/papers/<id>/` (`paper.pdf`, `pages.json`, `meta.json`) and are listed in
 `cache/sci/papers.json`. Like the rest of `cache/`, they are never committed.
 
@@ -158,6 +169,7 @@ its APIs under `/api/sci/`, and its own templates, styles, scripts, fonts and ic
 | `/api/sci/papers/<id>/roadmap` | status · `POST` make (streams progress) · `/download` · page: `/scientific/roadmap/<id>` |
 | `/api/sci/papers/<id>/notes` | saved notes (all languages) · `POST {lang}` write (streams) · `/passages?keys=3.2` |
 | `/api/sci/papers/<id>/ask` | `POST {q, lang}` (streams) · `/chat` history · `DELETE /chat` |
+| `/api/sci/search` | `POST {mode, q, months, scope, domains, other}` (streams) · `/domains` · `POST /add {item}` |
 | `/api/sci/compare` | `POST {a, b, focus}` make · `/<a>/<b>/download` · `DELETE /<a>/<b>` · page: `/scientific/compare/<a>/<b>` |
 
 ---

@@ -322,6 +322,10 @@ class Store:
             return None
         return next((p for p in self._load() if p["id"] == pid), None)
 
+    def find_doi(self, doi: str) -> dict | None:
+        doi = (doi or "").lower()
+        return next((p for p in self._load() if doi and (p.get("doi") or "").lower() == doi), None)
+
     def find_arxiv(self, aid: str, ver: str = "") -> dict | None:
         hits = [p for p in self._load() if p.get("arxiv_id") == aid and (not ver or p.get("arxiv_version") == ver)]
         return hits[0] if hits else None
@@ -396,6 +400,53 @@ class Store:
             self._save(keep)
             shutil.rmtree(self.folder(pid), ignore_errors=True)
             return True
+
+
+def unpaywall_pdf(doi: str, email: str) -> str:
+    """A legal open-access PDF link for a DOI, from Unpaywall (needs an e-mail address)."""
+    if not (doi and email):
+        return ""
+    try:
+        r = requests.get(f"https://api.unpaywall.org/v2/{requests.utils.quote(doi)}", params={"email": email},
+                         headers=_headers(email), timeout=TIMEOUT)
+        if r.status_code != 200:
+            return ""
+        best = r.json().get("best_oa_location") or {}
+        return best.get("url_for_pdf") or ""
+    except (requests.RequestException, ValueError):
+        return ""
+
+
+def _public_url(url: str) -> bool:
+    """Only fetch from the public internet: never from this computer or a private network."""
+    import ipaddress
+    import socket
+    from urllib.parse import urlparse
+    u = urlparse(url)
+    if u.scheme not in ("http", "https") or not u.hostname:
+        return False
+    try:
+        for info in socket.getaddrinfo(u.hostname, None):
+            ip = ipaddress.ip_address(info[4][0])
+            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+                return False
+    except (OSError, ValueError):
+        return False
+    return True
+
+
+def download_pdf(url: str, email: str = "") -> bytes:
+    if not _public_url(url):
+        raise requests.ConnectionError("not a public address")
+    with requests.get(url, headers={**_headers(email), "Accept": "application/pdf,*/*;q=0.5"},
+                      timeout=TIMEOUT, stream=True, allow_redirects=True) as r:
+        r.raise_for_status()
+        buf = bytearray()
+        for chunk in r.iter_content(64 * 1024):
+            buf += chunk
+            if len(buf) > MAX_PDF_BYTES:
+                raise ValueError("This PDF is larger than 80 MB.")
+    return bytes(buf)
 
 
 # --------------------------------------------------------------------------- pipelines (yield events)
@@ -511,3 +562,56 @@ def arxiv_events(store: Store, link: str, email: str = ""):
     yield _ev("step", step="save")
     meta |= {"source": "arxiv", "meta_from": "arXiv", "filename": f"{aid}{ver}.pdf"}
     yield _ev("done", paper=store.add(pdf, pages, meta))
+
+
+def link_events(store: Store, item: dict, email: str = ""):
+    """Add a paper found by search: arXiv when it has an arXiv id, else its open-access PDF
+    (from OpenAlex, or Unpaywall by DOI). The search result supplies the details."""
+    if item.get("arxiv"):
+        yield from arxiv_events(store, item["arxiv"], email)
+        return
+    have = store.find_doi(item.get("doi", ""))
+    if have:
+        yield _ev("done", paper=have | {"existed": True})
+        return
+    yield _ev("step", step="download")
+    url = item.get("pdf") or ""
+    if not url:
+        url = unpaywall_pdf(item.get("doi", ""), email)
+    if not url:
+        yield _ev("error", code="nopdf", message="No free, legal PDF of this paper was found. Open its page to read it "
+                  "there, or download the PDF yourself and upload it." + ("" if email else
+                  " (Adding your e-mail for Unpaywall in Settings finds more free PDFs.)"))
+        return
+    try:
+        pdf = download_pdf(url, email)
+    except ValueError as e:
+        yield _ev("error", code="toobig", message=str(e))
+        return
+    except Exception as e:  # noqa: BLE001
+        yield _ev("error", code="net", message=_network_msg(e, "The PDF's website"))
+        return
+    if not pdf.startswith(b"%PDF"):
+        yield _ev("error", code="notpdf", message="That link gave a web page, not a PDF (the publisher may need a login). "
+                  "Open the paper's page instead, or download the PDF yourself and upload it.")
+        return
+    pid = hashlib.sha256(pdf).hexdigest()[:16]
+    if store.get(pid):
+        yield _ev("done", paper=store.get(pid) | {"existed": True})
+        return
+    yield _ev("step", step="extract")
+    try:
+        pages = extract_pages(pdf)
+    except Exception as e:  # noqa: BLE001
+        yield _ev("error", code="pdf", message=f"Could not read the PDF ({type(e).__name__}).")
+        return
+    yield _ev("step", step="save")
+    meta = {"title": item.get("title"), "authors": item.get("authors") or [], "year": item.get("year"),
+            "published": item.get("date"), "venue": item.get("venue"), "doi": item.get("doi"),
+            "abstract": item.get("abstract"), "url": item.get("url"), "source": "search",
+            "meta_from": "OpenAlex", "filename": _safe_name(item.get("title") or "paper") + ".pdf"}
+    yield _ev("done", paper=store.add(pdf, pages, meta))
+
+
+def _safe_name(t: str) -> str:
+    return re.sub(r"[^A-Za-z0-9 _.-]", "", t)[:80].strip() or "paper"

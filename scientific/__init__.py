@@ -14,12 +14,12 @@ from pathlib import Path
 
 from flask import Blueprint, Response, abort, jsonify, render_template, request, send_file, stream_with_context
 
-from . import papers, qa, roadmap
+from . import papers, qa, roadmap, search
 
-SCI_VERSION = "0.7"
+SCI_VERSION = "0.8"
 
 # Scientific-only settings (stored in the same .env as ekagra's).
-SECRET_KEYS = {"SEMANTIC_SCHOLAR_API_KEY"}
+SECRET_KEYS = {"SEMANTIC_SCHOLAR_API_KEY", "OPENALEX_API_KEY"}
 PLAIN_KEYS = {"UNPAYWALL_EMAIL"}
 
 bp = Blueprint(
@@ -529,6 +529,78 @@ def ask(pid):
     if not q:
         return jsonify(error="Type a question."), 400
     return _stream(ask_events(pid, q, _lang(b.get("lang"))))
+
+
+# --------------------------------------------------------------------------- paper search
+@api.get("/search/domains")
+def search_domains():
+    return jsonify(domains=[{"id": d["id"], "label": d["label"]} for d in search.DOMAINS],
+                   has_key=bool(_host["cfg"]("OPENALEX_API_KEY")), ai=_name(_host["provider"]()))
+
+
+def _mark_owned(items: list[dict]) -> None:
+    """Results already in the user's papers carry their paper id."""
+    st = _store()
+    titles = {search._tkey(p.get("title", "")): p["id"] for p in st.list()}
+    for it in items:
+        hit = (it.get("arxiv") and st.find_arxiv(it["arxiv"])) or (it.get("doi") and st.find_doi(it["doi"]))
+        it["have"] = hit["id"] if hit else titles.get(search._tkey(it.get("title", "")), "")
+
+
+def search_events(b: dict):
+    cfg = _host["cfg"]
+    key, email = cfg("OPENALEX_API_KEY"), cfg("UNPAYWALL_EMAIL")
+    mode = "problem" if b.get("mode") == "problem" else "topic"
+    q = " ".join((b.get("q") or "").split())[:(1500 if mode == "problem" else 300)]
+    months = b.get("months") if b.get("months") in (6, 12, 24, 60) else 24
+    scope = b.get("scope") if b.get("scope") in ("one", "multi", "any") else "any"
+    doms = [d for d in (b.get("domains") or []) if d in search.DOMAIN_BY_ID][:8]
+    other = " ".join((b.get("other") or "").split())[:80]
+    folder = _host["cache_dir"] / "sci" / "search"
+    ck = search.cache_key(mode, q.lower(), months, scope, sorted(doms), other.lower())
+    hit = search.cached(folder, ck)
+    if hit:
+        for k in ("latest", "impact"):
+            _mark_owned(hit[k])
+        yield _ev("done", cached=True, **hit)
+        return
+    final = None
+    if mode == "topic":
+        gen = search.topic_events(q, months, key, email)
+    else:
+        use = _host["provider"]()
+        gen = search.problem_events(q, scope, doms, other, months, key, email, _ai_text(use), _name(use))
+    for line in gen:
+        ev = json.loads(line)
+        if ev["type"] == "done":
+            final = ev
+            continue
+        yield line
+    if final:
+        final.pop("type")
+        search.store_cache(folder, ck, final)
+        for k in ("latest", "impact"):
+            _mark_owned(final[k])
+        yield _ev("done", **final)
+
+
+@api.post("/search")
+def search_run():
+    b = request.get_json(force=True) or {}
+    if not " ".join((b.get("q") or "").split()):
+        return jsonify(error="Type a topic or describe a problem."), 400
+    return _stream(search_events(b))
+
+
+@api.post("/search/add")
+def search_add():
+    item = (request.get_json(force=True) or {}).get("item") or {}
+    if not isinstance(item, dict) or not (item.get("arxiv") or item.get("pdf") or item.get("doi")):
+        return jsonify(error="Nothing to add."), 400
+    clean = {k: item.get(k) for k in ("arxiv", "pdf", "doi", "title", "authors", "year", "date", "venue", "abstract", "url")}
+    if clean["pdf"] and not str(clean["pdf"]).startswith(("http://", "https://")):
+        clean["pdf"] = ""
+    return _stream(papers.link_events(_store(), clean, _host["cfg"]("UNPAYWALL_EMAIL")))
 
 
 # --------------------------------------------------------------------------- compare two papers

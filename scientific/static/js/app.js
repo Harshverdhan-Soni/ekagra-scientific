@@ -79,6 +79,7 @@
     if (typeof updatePdfToggle === "function") updatePdfToggle();
     if (state.paper && typeof renderRoadmap === "function" && !rm.busy) renderRoadmap();
     if (state.paper && typeof renderNotes === "function" && !nt.busy) renderNotes();
+    if (typeof sr !== "undefined" && sr.domains.length) { const v = $("#domOne").value; loadDomains().then(() => { $("#domOne").value = v; }); if (sr.result) renderResults(); }
     if (state.paper && typeof renderAsk === "function" && !ak.busy) renderAsk(true);
   }
   $("#langBtn").addEventListener("click", () => {
@@ -141,6 +142,7 @@
     const tab = name === "paper" ? "papers" : name;
     $$(".tab").forEach(b => b.classList.toggle("active", b.dataset.view === tab));
     $$("section.view").forEach(s => { s.hidden = s.dataset.view !== name; });
+    if (name === "search" && typeof sr !== "undefined" && sr.result && !sr.busy) renderResults();   // shows papers added since
     if (name !== "paper") {
       $("#pdfFrame").removeAttribute("src");
       try { [rm, nt, ak].forEach(x => x.ctrl && x.ctrl.abort()); } catch { /* not ready yet */ }
@@ -705,6 +707,144 @@
     $("#askInput").focus();
   }
 
+  // ---------- Search: by topic, or by problem ----------
+  const sr = { mode: "topic", domains: [], picked: new Set(), any: false, hasKey: true, busy: false, ctrl: null, result: null, err: "", ai: "" };
+  async function loadDomains() {
+    try {
+      const d = await api("/api/sci/search/domains");
+      sr.domains = d.domains || []; sr.hasKey = d.has_key; sr.ai = d.ai;
+    } catch { sr.domains = []; }
+    $("#domOne").innerHTML = `<option value="">${esc(t("srch.chooseDomain"))}</option>`
+      + sr.domains.map(d => `<option value="${d.id}">${esc(d.label)}</option>`).join("")
+      + `<option value="other">${esc(t("srch.otherDomain"))}</option>`;
+    renderDomChips();
+  }
+  function renderDomChips() {
+    $("#domChips").innerHTML = `<button type="button" class="dchip any${sr.any ? " on" : ""}" data-d="*">${esc(t("srch.anyDomain"))}</button>`
+      + sr.domains.map(d => `<button type="button" class="dchip${sr.picked.has(d.id) && !sr.any ? " on" : ""}" data-d="${d.id}">${esc(d.label)}</button>`).join("");
+  }
+  $("#domChips").addEventListener("click", (e) => {
+    const b = e.target.closest(".dchip"); if (!b) return;
+    if (b.dataset.d === "*") { sr.any = !sr.any; if (sr.any) sr.picked.clear(); }
+    else { sr.any = false; sr.picked.has(b.dataset.d) ? sr.picked.delete(b.dataset.d) : sr.picked.add(b.dataset.d); }
+    renderDomChips();
+  });
+  $("#domOne").addEventListener("change", (e) => { $("#domOther").hidden = e.target.value !== "other"; if (!$("#domOther").hidden) $("#domOther").focus(); });
+  $$('input[name="scope"]').forEach(r => r.addEventListener("change", () => {
+    const multi = $('input[name="scope"]:checked').value === "multi";
+    $("#scopeOne").hidden = multi; $("#scopeMulti").hidden = !multi;
+  }));
+  function setSearchMode(m) {
+    sr.mode = m;
+    $$(".srch-modes button").forEach(b => b.classList.toggle("on", b.dataset.mode === m));
+    $("#srchTopic").hidden = m !== "topic"; $("#srchProblem").hidden = m !== "problem";
+  }
+  $$(".srch-modes button").forEach(b => b.addEventListener("click", () => { setSearchMode(b.dataset.mode); (m => $(m === "topic" ? "#srchQ" : "#srchP").focus())(b.dataset.mode); }));
+  $("#srchForm").addEventListener("submit", (e) => { e.preventDefault(); runSearch(); });
+  $("#srchP").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) runSearch(); });
+
+  function searchRequest() {
+    const body = { mode: sr.mode, months: +$("#srchMonths").value };
+    if (sr.mode === "topic") { body.q = $("#srchQ").value.trim(); return body.q ? body : { error: t("toast.enterQuery") }; }
+    body.q = $("#srchP").value.trim();
+    if (body.q.length < 12) return { error: t("srch.needProblem") };
+    if ($('input[name="scope"]:checked').value === "one") {
+      const v = $("#domOne").value;
+      if (!v) return { error: t("srch.needDomain") };
+      if (v === "other") {
+        body.other = $("#domOther").value.trim();
+        if (!body.other) return { error: t("srch.needOther") };
+        body.scope = "any";
+      } else { body.scope = "one"; body.domains = [v]; }
+    } else {
+      if (sr.any) body.scope = "any";
+      else if (sr.picked.size >= 2) { body.scope = "multi"; body.domains = [...sr.picked]; }
+      else return { error: t("srch.needTwo") };
+    }
+    return body;
+  }
+  const SRCH_STEPS = { topic: ["search"], problem: ["plan", "search", "judge"] };
+  async function runSearch() {
+    if (sr.busy) return;
+    const body = searchRequest();
+    if (body.error) { toast(body.error); return; }
+    sr.busy = true; sr.err = ""; sr.ctrl = new AbortController();
+    $("#srchGo").disabled = true;
+    const st = $("#srchStatus");
+    st.innerHTML = `<div class="srch-work"><ol class="steps" id="srchSteps">${SRCH_STEPS[body.mode].map(x => `<li data-step="${x}">${esc(t("srch.step." + x, { n: sr.ai }))}</li>`).join("")}</ol>
+      <p class="hint small" id="srchPlan"></p><button class="btn-ghost small" id="srchStop">${esc(t("set.cancel"))}</button></div>`;
+    $("#srchStop").addEventListener("click", () => sr.ctrl && sr.ctrl.abort());
+    $("#srchResults").innerHTML = "";
+    const mark = (step) => { let seen = false; $$("#srchSteps li").forEach(li => { if (li.dataset.step === step) { li.className = "doing"; seen = true; } else if (!seen) li.className = "done"; }); };
+    let result = null;
+    try {
+      const resp = await fetch("/api/sci/search", { method: "POST", signal: sr.ctrl.signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      if (!resp.ok) { const d = await resp.json().catch(() => ({})); throw new Error(d.error || resp.status); }
+      await readEvents(resp, (ev) => {
+        if (ev.type === "step") { mark(ev.step); if (ev.step === "judge") { const li = $('#srchSteps li[data-step="judge"]'); if (li) li.textContent = t("srch.step.judgeN", { n: ev.by, c: ev.n }); } }
+        else if (ev.type === "plan") $("#srchPlan").textContent = t("srch.searchingFor", { q: ev.queries.join(" · ") });
+        else if (ev.type === "error") result = { error: ev.message, code: ev.code };
+        else if (ev.type === "done") result = { data: ev };
+      });
+    } catch (e) { result = { error: e.name === "AbortError" ? t("rm.cancelled") : (e.message && isNaN(e.message) ? e.message : t("add.serverFail")) }; }
+    sr.busy = false; sr.ctrl = null; $("#srchGo").disabled = false;
+    st.innerHTML = "";
+    if (result && result.data) { sr.result = result.data; renderResults(); }
+    else { sr.result = null; st.innerHTML = `<p class="warn srch-err">${esc((result && result.error) || t("add.stopped"))}</p>`; }
+  }
+  const fmtN = (n) => (n ?? 0).toLocaleString(state.lang === "hi" ? "hi-IN" : "en-IN");
+  function resultCard(x, list, i) {
+    const au = x.authors.length ? x.authors.slice(0, 3).join(", ") + (x.n_authors > 3 ? ` ${t("paper.etal")}` : "") : "";
+    const when = x.date ? fmtDate(x.date) : (x.year || "");
+    const badges = [];
+    if (x.cited !== null && x.cited !== undefined) badges.push(`<span class="bdg cit" title="${esc(t("srch.citedTip"))}">${esc(t("srch.cited", { n: fmtN(x.cited) }))}</span>`);
+    if (x.top1) badges.push(`<span class="bdg top" title="${esc(t("srch.topTip"))}">${esc(t("srch.top1"))}</span>`);
+    else if (x.top10) badges.push(`<span class="bdg top10" title="${esc(t("srch.topTip"))}">${esc(t("srch.top10"))}</span>`);
+    if (x.type === "preprint" || (x.arxiv && x.src.length === 1)) badges.push(`<span class="bdg">${esc(t("srch.preprint"))}</span>`);
+    if (x.arxiv) badges.push(`<span class="bdg ax">arXiv</span>`);
+    if (x.oa || x.pdf) badges.push(`<span class="bdg oa">${esc(t("srch.oa"))}</span>`);
+    const canAdd = x.arxiv || x.pdf || x.doi;
+    const act = x.have
+      ? `<button class="btn-ghost small" data-open="${x.have}">✓ ${esc(t("srch.inPapers"))}</button>`
+      : canAdd ? `<button class="btn-primary small" data-add="${list}:${i}">${esc(t(x.arxiv || x.pdf ? "srch.add" : "srch.tryAdd"))}</button>` : "";
+    return `<article class="rc">
+      <h4><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title || t("paper.untitled"))}</a></h4>
+      <p class="rc-meta">${esc(au)}${au ? " · " : ""}${x.venue ? `<i>${esc(x.venue)}</i> · ` : ""}${esc(when)}</p>
+      <div class="bdgs">${badges.join("")}</div>
+      ${x.how ? `<p class="how"><b>${esc(t("srch.how"))}</b> ${esc(x.how)}</p>` : ""}
+      ${x.abstract ? `<details><summary>${esc(t("paper.abstract"))}</summary><p>${esc(x.abstract)}</p></details>` : ""}
+      <div class="rc-acts">${act}<a class="btn-ghost small" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(t("srch.page"))} ↗</a></div>
+    </article>`;
+  }
+  function renderResults() {
+    const r = sr.result, el = $("#srchResults");
+    if (!r) { el.innerHTML = ""; return; }
+    const notes = (r.notes || []).map(n => `<p class="warn">${esc(n)}</p>`).join("");
+    const head = r.mode === "problem"
+      ? `<div class="srch-head"><p><b>${esc(t("srch.readAs"))}</b> ${esc(r.restated)}</p>
+          <p class="hint small">${esc(t("srch.judged", { a: r.relevant, b: r.judged, n: sr.ai }))} · ${esc(t("srch.searchedFor"))} ${r.queries.map(q => `<span class="qchip">${esc(q)}</span>`).join(" ")}</p></div>`
+      : `<div class="srch-head"><p class="hint small">${esc(t("srch.topicHead", { q: r.query }))}</p></div>`;
+    const col = (name, list, sub) => `<section class="srch-col"><h3>${name}<small>${esc(sub)}</small></h3>
+        ${list.length ? list.map((x, i) => resultCard(x, name === "L" ? "latest" : "impact", i)).join("") : `<p class="hint">${esc(t("srch.noneHere"))}</p>`}</section>`;
+    el.innerHTML = `${head}${notes}<div class="srch-cols">
+        ${col("L", r.latest, t("srch.latestSub", { d: fmtDate(r.since) })).replace("<h3>L", `<h3>🕒 ${esc(t("srch.latest"))}`)}
+        ${col("I", r.impact, t("srch.impactSub")).replace("<h3>I", `<h3>★ ${esc(t("srch.impact"))}`)}
+      </div>
+      <p class="hint small srch-foot">${esc(t("srch.sources"))}${sr.hasKey ? "" : " " + esc(t("srch.noKey"))}${r.cached ? " · " + esc(t("srch.cached")) : ""}</p>`;
+  }
+  $("#srchResults").addEventListener("click", (e) => {
+    const add = e.target.closest("[data-add]");
+    if (add) {
+      const [list, i] = add.dataset.add.split(":"), x = sr.result[list][+i];
+      state.addingItem = x;
+      runAdd(x.arxiv ? "arxiv" : "link", x.title, () => fetch("/api/sci/search/add", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ item: x }) }));
+      return;
+    }
+    const op = e.target.closest("[data-open]");
+    if (op) openPaper(op.dataset.open);
+  });
+
   // ---------- Resizable divider and Hide PDF (remembered between sessions) ----------
   const reader = $(".reader"), gutter = $("#gutter");
   let prefsTimer;
@@ -766,7 +906,7 @@
   });
 
   // ---------- Adding a paper (upload or arXiv), with progress ----------
-  const STEPS = { upload: ["extract", "meta", "save"], arxiv: ["fetch", "download", "extract", "save"] };
+  const STEPS = { upload: ["extract", "meta", "save"], arxiv: ["fetch", "download", "extract", "save"], link: ["download", "extract", "save"] };
   function startAdd(kind, label) {
     $("#addName").textContent = label;
     $("#addSteps").innerHTML = STEPS[kind].map(s => `<li data-step="${s}">${esc(t("step." + s))}</li>`).join("");
@@ -802,6 +942,7 @@
         else if (ev.type === "done") {
           finished = true;
           $$("#addSteps li").forEach(li => li.className = "done");
+          if (state.addingItem) { state.addingItem.have = ev.paper.id; state.addingItem = null; }
           setTimeout(async () => {
             hideModal();
             toast(ev.paper.existed ? t("add.existed") : t("add.added"));
@@ -852,7 +993,7 @@
     const q = $("#heroQuery").value.trim();
     if (!q) { toast(t("toast.enterQuery")); return; }
     if (ARXIV_LIKE.test(q)) { openArxiv(q); return; }
-    toast(t("toast.searchSoon"));
+    showView("search"); setSearchMode("topic"); $("#srchQ").value = q; runSearch();
   });
 
   // drag and drop a PDF anywhere
@@ -869,7 +1010,7 @@
 
   // ---------- Settings (one .env shared with ekagra) ----------
   const modal = $("#settingsModal"), form = $("#settingsForm");
-  const SCI_FIELDS = ["SEMANTIC_SCHOLAR_API_KEY", "UNPAYWALL_EMAIL"];
+  const SCI_FIELDS = ["OPENALEX_API_KEY", "SEMANTIC_SCHOLAR_API_KEY", "UNPAYWALL_EMAIL"];
   async function openSettings() {
     const s = await refreshSettings();
     let sci = {};
@@ -885,8 +1026,9 @@
       w.hidden = !(s.missing && s.missing.length);
       if (!w.hidden) w.textContent = t("set.missing", { m: s.missing.join(", ") });
     }
-    form.SEMANTIC_SCHOLAR_API_KEY.value = "";
-    form.SEMANTIC_SCHOLAR_API_KEY.placeholder = sci.SEMANTIC_SCHOLAR_API_KEY && sci.SEMANTIC_SCHOLAR_API_KEY.set ? sci.SEMANTIC_SCHOLAR_API_KEY.value : "";
+    ["OPENALEX_API_KEY", "SEMANTIC_SCHOLAR_API_KEY"].forEach(k => {
+      form[k].value = ""; form[k].placeholder = sci[k] && sci[k].set ? sci[k].value : "";
+    });
     form.UNPAYWALL_EMAIL.value = (sci.UNPAYWALL_EMAIL && sci.UNPAYWALL_EMAIL.value) || "";
     showModal(modal);
     setTimeout(() => form.provider.focus(), 30);
@@ -913,6 +1055,7 @@
       const s = await api("/api/settings", body);
       await api("/api/sci/settings", sci);
       state.settings = s; renderAiChip();
+      if (sci.OPENALEX_API_KEY) sr.hasKey = true;
       if (s.save_error) { toast(s.save_error, 7000); return; }
       hideModal();
       toast(t("toast.saved"));
@@ -924,6 +1067,7 @@
   applyLang(state.lang);
   refreshSettings();
   loadPapers();
+  loadDomains();
   api("/api/sci/prefs").then(pr => {
     if (pr.split) applySplit(pr.split);
     setPdfHidden(!!pr.pdf_hidden, false);

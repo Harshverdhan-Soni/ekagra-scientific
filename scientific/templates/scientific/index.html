@@ -22,6 +22,7 @@
 
   <nav class="tabs" aria-label="Main">
     <button class="tab active" data-view="home" data-i18n="nav.home">Home</button>
+    <button class="tab" data-view="search" data-i18n="nav.search">Search</button>
     <button class="tab" data-view="papers" data-i18n="nav.papers">Papers</button>
     <button class="tab" data-view="library" data-i18n="nav.library">Library</button>
   </nav>
@@ -109,6 +110,53 @@
         <p class="empty-title" data-i18n="home.empty.t">No papers yet.</p>
         <p data-i18n="home.empty.d">Upload a PDF, open an arXiv link or search a topic to add your first paper.</p>
       </div>
+    </div>
+  </section>
+
+  <!-- SEARCH: by topic, or by problem (one domain / interdisciplinary) -->
+  <section class="view" data-view="search" hidden>
+    <div class="container">
+      <div class="srch-card">
+        <div class="srch-modes" role="tablist">
+          <button type="button" class="on" data-mode="topic" role="tab"><span aria-hidden="true">⌕</span> <span data-i18n="srch.byTopic">By topic</span></button>
+          <button type="button" data-mode="problem" role="tab"><span aria-hidden="true">◎</span> <span data-i18n="srch.byProblem">By problem</span></button>
+        </div>
+        <form id="srchForm" autocomplete="off">
+          <div id="srchTopic">
+            <label class="field"><span data-i18n="srch.topicLabel">Topic</span>
+              <input id="srchQ" type="search" data-i18n-ph="srch.topicPh" placeholder="e.g. graph retrieval-augmented generation"></label>
+          </div>
+          <div id="srchProblem" hidden>
+            <label class="field"><span data-i18n="srch.problemLabel">Describe the problem you want solved</span>
+              <textarea id="srchP" rows="3" data-i18n-ph="srch.problemPh" placeholder="e.g. Answering questions over long government documents in Hindi and English when only a small context window is available"></textarea></label>
+            <div class="scope" role="radiogroup">
+              <label><input type="radio" name="scope" value="one" checked> <span data-i18n="srch.oneDomain">One domain</span></label>
+              <label><input type="radio" name="scope" value="multi"> <span data-i18n="srch.multi">Interdisciplinary</span></label>
+            </div>
+            <div id="scopeOne" class="scope-box">
+              <select id="domOne"></select>
+              <input id="domOther" type="text" data-i18n-ph="srch.otherPh" placeholder="Type the domain, e.g. Sanskrit linguistics" hidden>
+            </div>
+            <div id="scopeMulti" class="scope-box" hidden>
+              <div class="domchips" id="domChips"></div>
+              <p class="hint small" data-i18n="srch.multiHint">Choose two or more domains (papers must span them), or "Any relevant domain".</p>
+            </div>
+          </div>
+          <div class="srch-row">
+            <label class="months"><span data-i18n="srch.latestFrom">Latest from</span>
+              <select id="srchMonths">
+                <option value="6" data-i18n="srch.m6">the past 6 months</option>
+                <option value="12" data-i18n="srch.m12">the past year</option>
+                <option value="24" selected data-i18n="srch.m24">the past 2 years</option>
+                <option value="60" data-i18n="srch.m60">the past 5 years</option>
+              </select></label>
+            <span class="grow"></span>
+            <button type="submit" class="btn-primary" id="srchGo" data-i18n="srch.go">Search papers</button>
+          </div>
+        </form>
+      </div>
+      <div id="srchStatus"></div>
+      <div id="srchResults"></div>
     </div>
   </section>
 
@@ -224,6 +272,7 @@
     </fieldset>
 
     <fieldset><legend data-i18n="set.sources">Paper sources</legend>
+      <label class="field"><span data-i18n="set.openalex">OpenAlex API key (free; for paper search)</span><input type="password" name="OPENALEX_API_KEY"></label>
       <label class="field"><span data-i18n="set.s2">Semantic Scholar API key (optional)</span><input type="password" name="SEMANTIC_SCHOLAR_API_KEY"></label>
       <label class="field"><span data-i18n="set.unpaywall">E-mail for Unpaywall</span><input type="email" name="UNPAYWALL_EMAIL" placeholder="you@example.com"></label>
     </fieldset>
