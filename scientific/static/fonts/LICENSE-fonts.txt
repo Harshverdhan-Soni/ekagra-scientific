@@ -1,0 +1,7 @@
+Fonts bundled for ekagra. Scientific (all under the SIL Open Font License 1.1, https://openfontlicense.org):
+- Instrument Serif (Italic) — Copyright The Instrument Serif Project Authors
+- Tiro Devanagari Hindi (Regular, Italic) — Copyright Tiro Typeworks Ltd.
+- Inter (variable) — Copyright The Inter Project Authors
+- Space Grotesk (variable) — Copyright The Space Grotesk Project Authors
+- JetBrains Mono — Copyright The JetBrains Mono Project Authors
+Obtained from the Fontsource npm packages (@fontsource/*, @fontsource-variable/*), latin / devanagari subsets.

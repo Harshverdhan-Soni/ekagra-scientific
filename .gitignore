@@ -1,20 +1,22 @@
-# Secrets and local data: never commit
+# --- secrets: NEVER commit (your API keys live here) ---
 .env
+
+# --- personal data / local state ---
 cache/
 library.json
+studytube.log
 *.log
-logs/
+.browser-profile/
 
-# Python
-__pycache__/
-*.py[cod]
+# --- Python ---
 .venv/
 venv/
-*.egg-info/
+__pycache__/
+*.pyc
 
-# Build / OS
-dist/
-build/
-.DS_Store
+# --- OS / editor ---
 Thumbs.db
 desktop.ini
+.DS_Store
+.vscode/
+.idea/

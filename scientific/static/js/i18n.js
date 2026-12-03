@@ -81,3 +81,29 @@ window.I18N = {
     "toast.enterQuery": "पहले विषय, शीर्षक, DOI या arXiv ID लिखें।"
   }
 };
+
+/* Strings added when Scientific joined ekagra (shared settings, theme, footer). */
+Object.assign(I18N.en, {
+  "ai.needsKey": "AI: {n} needs a key",
+  "theme.title": "Theme: {n}. Click to change.", "theme.system": "System (follows Windows)", "theme.light": "Light", "theme.dark": "Dark",
+  "set.hint": "Keys are saved only on this computer, in the .env file. ekagra and Scientific use the same keys.",
+  "set.sourcesGuide": "Paper sources guide →", "set.speed": "AI speed",
+  "set.fast": "Fast", "set.balanced": "Balanced", "set.thorough": "Thorough",
+  "set.ai": "AI and video keys", "set.sources": "Paper sources", "set.ollamaModel": "Ollama model",
+  "set.saved": "saved — leave blank to keep", "set.missing": "Still needed: {m}",
+  "foot.copy": "© {y} Centre for Development of Advanced Computing (C-DAC). All rights reserved.",
+  "foot.dev": "Developed by C-DAC Centre in North East",
+  "toast.guideFail": "Could not open the key guide."
+});
+Object.assign(I18N.hi, {
+  "ai.needsKey": "AI: {n} के लिए key चाहिए",
+  "theme.title": "थीम: {n}। बदलने के लिए क्लिक करें।", "theme.system": "सिस्टम (Windows के अनुसार)", "theme.light": "लाइट", "theme.dark": "डार्क",
+  "set.hint": "Keys केवल इसी कंप्यूटर पर, .env फ़ाइल में सहेजी जाती हैं। ekagra और Scientific एक ही keys उपयोग करते हैं।",
+  "set.sourcesGuide": "पेपर स्रोत गाइड →", "set.speed": "AI गति",
+  "set.fast": "तेज़", "set.balanced": "संतुलित", "set.thorough": "विस्तृत",
+  "set.ai": "AI और वीडियो keys", "set.sources": "पेपर स्रोत", "set.ollamaModel": "Ollama मॉडल",
+  "set.saved": "सहेजी गई — रखने के लिए खाली छोड़ें", "set.missing": "अभी चाहिए: {m}",
+  "foot.copy": "© {y} प्रगत संगणन विकास केन्द्र (सी-डैक)। सर्वाधिकार सुरक्षित।",
+  "foot.dev": "सी-डैक पूर्वोत्तर केन्द्र द्वारा विकसित",
+  "toast.guideFail": "Key गाइड नहीं खुल सकी।"
+});

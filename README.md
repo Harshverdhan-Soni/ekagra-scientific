@@ -1,62 +1,114 @@
-# ekagra. *Scientific*
+# ekagra + ekagra. *Scientific*
 
-**Read papers with focus.** A free desktop research companion for researchers, PhD scholars and faculty:
-find the right papers, understand them as an interactive roadmap, ask questions with page-cited answers,
-and organise everything in a research library.
+One desktop app with two modes, switched from the header (**ekagra.** ⇄ ***Scientific***).
+The app reopens in the mode you used last. Both modes share the same keys, Settings,
+interface language (English / हिंदी) and theme.
 
-Sister app to **ekagra.** (the learning app), developed separately.
+| Mode | What it is for |
+|---|---|
+| **ekagra.** | *Study, not scroll.* Learn a topic from the single best YouTube video, with notes you can read instead, roadmaps, explanations and books (PDF). Everything below under "ekagra mode". |
+| **ekagra. *Scientific*** | *Read papers with focus.* A research-paper companion: Paper Roadmap, paper notes and Q&A with page links, paper + talk search, research library with BibTeX. **In development:** Phase 1, step 1 (app shell) is done. Plan: [`docs/project-brief.md`](docs/project-brief.md). |
 
-> Status: **Phase 1, step 1 done** — app shell, branding, Settings and key setup page.
-> See [`docs/project-brief.md`](docs/project-brief.md) for the full plan.
+> This repo carries ekagra v6.8 as its base. The standalone ekagra app (its own repo) keeps working on
+> its own; this app installs separately, with its own "ekagra. Scientific" shortcut and taskbar icon.
 
-## Install (Windows)
+## ekagra mode
 
-1. Install **Python 3.10+** from python.org (tick *Add python.exe to PATH*).
-2. Double-click **`INSTALL-Windows.bat`**. It creates a `.venv`, installs the packages, copies
-   `.env.example` to `.env`, and adds **ekagra. Scientific** to the Desktop and Start Menu.
-3. Open the app, click **⚙ Settings**, and add a free **Gemini** key
-   (the *How to get free keys* link walks through every key).
+Type a topic. You get the **single most relevant YouTube video** (playable in the app) and
+**study notes from its transcript** that you can read instead of watching. The notes include a TL;DR,
+key concepts, detailed notes, revision questions, and clickable timestamps that jump the video.
 
-The window uses Microsoft Edge WebView2, which is already on Windows 10/11.
+## Install (one time)
+You need **Python 3.9+** (Windows: install from python.org and tick *"Add python.exe to PATH"*).
 
-## Run without installing a shortcut
+| OS | Do this |
+|---|---|
+| **Windows** | Unzip the folder somewhere permanent (e.g. `Documents\ekagra`), then double-click **`INSTALL-Windows.bat`** |
+| **Linux** | `bash install-linux.sh` |
+| **macOS** | Right-click **`install-mac.command`**, then choose Open |
 
-```bat
-run.bat              :: desktop window
-run.bat --browser    :: open in your default browser instead
-```
+The installer creates an **ekagra. Scientific icon on your Desktop** (and in the Start Menu on Windows).
+Double-click it and the app opens in its own window, with no terminal or browser tab.
+The first time, it asks for your keys. You can change them later with the ⚙ button.
 
-or `python app.py` after `pip install -r requirements.txt`.
+> Keep the folder where it is after installing. The shortcut points to it.
 
-## Project layout
+## Keys (all free, no credit card)
 
-```
-app.py                  Flask backend + pywebview window (opens maximised)
-templates/index.html    single-page UI (home, papers, library)
-templates/setup.html    step-by-step key setup page
-static/css, static/js   styles, app script, English/हिंदी strings
-static/img              logo (SVG) and app icon (ICO/PNG)
-skills/paper-roadmap    Paper Roadmap spec + HTML template (flagship feature)
-scripts/                install helpers
-docs/project-brief.md   full project brief and phase plan
-```
-
-## Data and secrets
-
-Never committed (see `.gitignore`): `.env` (API keys), `cache/` (per-item JSON, preferences),
-`library.json`, and log files.
-
-## AI services
-
-| Service | Cost | Role |
+**Easiest way:** open `ekagra.html` in this folder (or press *Open the step-by-step setup page* in Settings ⚙). It walks you through each key with direct links and Copy buttons.
+| What | Service | Get it |
 |---|---|---|
-| Gemini | free | default |
-| Groq (`openai/gpt-oss-120b`, fast: `openai/gpt-oss-20b`) | free | backup |
-| Ollama | local | optional, keeps drafts on this PC |
-| Claude | paid | optional |
+| Search | YouTube Data API v3 | Google Cloud Console |
+| Notes (default) | Gemini API free tier | Same Google key (see below) or aistudio.google.com/apikey |
+| Transcribing videos with no captions (optional) | Groq Whisper free tier | console.groq.com/keys |
 
-`AI_PROVIDER=auto` uses the first one that has a key, in the order Gemini → Groq → Claude → Ollama.
-Busy and error messages always name the service in use.
+**One Google key for both YouTube and Gemini.** Run this in Google Cloud Shell and copy the `keyString`:
+```bash
+gcloud services enable youtube.googleapis.com generativelanguage.googleapis.com
+gcloud services api-keys create --display-name="ekagra" \
+  --api-target=service=youtube.googleapis.com \
+  --api-target=service=generativelanguage.googleapis.com
+```
+Paste it as the YouTube key and leave the Gemini field blank. Do **not** enable billing on that
+project, so it stays on the free tier.
+
+**How a transcript is obtained (cheapest first):**
+1. YouTube's own captions: free, no key needed.
+2. If there are none and a Groq key is set, the audio is transcribed with Whisper on Groq's free tier (videos up to 1 hour).
+3. If that still fails and Gemini is selected, Gemini watches the video itself and writes notes. The Transcript tab is then empty.
+
+**Other note writers:** Groq (free, but only suited to shorter videos because of its small per-minute token limit),
+Ollama (local and offline: `ollama pull llama3.1`), or Claude (paid).
+
+**About the free tiers:** they have per-minute and per-day caps. If you hit one, the app tells you to wait a minute.
+Each search uses 2 Gemini calls, one to rank the videos and one to write the notes. Repeat searches are served from `cache/`.
+
+
+## Download a book (PDF)
+
+Each book card has a download button (and **Download book** inside an open book). ekagra compiles every
+video note and explanation in that book into a fresh PDF: a cover with the title and key learning heads,
+a contents page with page numbers, one chapter per video lesson (timestamps link to YouTube), the
+explanations, and a back cover with a short summary. It is saved to `Downloads\ekagra Books\<book>.pdf`
+and opened. Click it again any time to get the updated book. It uses Microsoft Edge (or Chrome) to print
+the PDF; set `BOOKS_DIR` in `.env` to save somewhere else.
+
+## How it picks the video
+1. Takes YouTube's top 10 results by relevance (embeddable only).
+2. Drops Shorts and clips (< 3 min) and very long streams (> 3 h).
+3. The AI ranks the remaining candidates *for learning*: credible educator, exact topic, no clickbait.
+4. The first candidate that has a transcript wins. The others appear under "Other good options".
+
+## Files
+- `launcher.py`: what the desktop icon runs. It starts the local server and opens the app window.
+  If the native window component can't load, it opens an Edge or Chrome app-style window instead.
+- `app.py`: search, ranking, transcript and summary logic. `templates/index.html` is the UI.
+- `.env`: your saved keys (written by the Settings screen). `cache/`: saved results. Delete it to refresh.
+- `studytube.log`: error log, used when the app is started from the icon.
+
+Developer mode: `python app.py`, then open http://127.0.0.1:5000
+
+## Notes
+- Transcripts come from `youtube-transcript-api`. It works from home or office internet, but YouTube often blocks
+  cloud-server IPs, so this is designed to run on your own computer.
+- English is the preferred transcript language, with Hindi as a fallback. Notes can be in English, Hindi or Hinglish.
+
+
+## ekagra. *Scientific* mode
+
+Open it with the **Scientific** switch in the header. Extra settings (in ⚙, under *Paper sources*):
+an optional Semantic Scholar key and an e-mail address for Unpaywall. arXiv, OpenAlex and Crossref need
+no key. The *Paper sources guide* link in Settings explains each one.
+
+Code: `scientific/` is a Flask blueprint registered by `app.py`. Pages are served under `/scientific/`,
+its APIs under `/api/sci/`, and its own templates, styles, scripts, fonts and icon live inside `scientific/`.
+`skills/paper-roadmap/SKILL.md` is the spec and HTML template for the flagship Paper Roadmap feature.
+
+| Route | What |
+|---|---|
+| `/` | opens the last-used mode (`APP_MODE` in `.env`) |
+| `/ekagra` | ekagra mode |
+| `/scientific/` | Scientific mode · `/scientific/setup` paper-sources guide |
 
 ---
 

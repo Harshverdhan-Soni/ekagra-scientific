@@ -1,181 +1,1917 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ ui }}" data-theme="{{ theme }}" data-ui="{{ ui }}">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{ app_name }}</title>
-<link rel="icon" href="{{ url_for('static', filename='img/logo.svg') }}" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800&family=Instrument+Serif:ital@1&family=Fraunces:ital,opsz,wght@1,9..144,500&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;600&family=Tiro+Devanagari+Hindi:ital@0;1&display=swap">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v={{ version }}">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ekagra</title>
+<link rel="icon" type="image/png" href="/static/icon-192.png">
+<script src="/static/marked.min.js"></script>
+<script src="/static/purify.min.js"></script>
+<link rel="stylesheet" href="/static/katex/katex.min.css">
+<script src="/static/katex/katex.min.js"></script>
+<style>
+  /* themes: light by default; dark when chosen, or when 'system' and Windows is in dark mode */
+  :root{--bg:#f6f5f1;--card:#fff;--ink:#1d1d1b;--muted:#6b6a65;--line:#e4e2db;--accent:#c2410c;--accent-soft:#fff1e8;color-scheme:light}
+  :root[data-theme="dark"]{--bg:#161614;--card:#1f1f1c;--ink:#ecebe6;--muted:#9c9a92;--line:#33322e;--accent:#fb923c;--accent-soft:#2a1d13;color-scheme:dark}
+  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161614;--card:#1f1f1c;--ink:#ecebe6;--muted:#9c9a92;--line:#33322e;--accent:#fb923c;--accent-soft:#2a1d13;color-scheme:dark}}
+  *{box-sizing:border-box}
+  body{margin:0;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
+  header{padding:22px 24px 8px;max-width:1400px;margin:auto}
+  h1{margin:0 0 12px;font-size:20px;letter-spacing:-.01em}
+  h1 span{color:var(--accent)}
+  form{display:flex;gap:8px;flex-wrap:wrap}
+  input[type=text]{flex:1;min-width:240px;padding:12px 14px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+  input:focus{outline:2px solid var(--accent);outline-offset:-1px}
+  select,button{padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:14px;cursor:pointer}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  button:disabled{opacity:.6;cursor:wait}
+  #status{color:var(--muted);font-size:14px;min-height:22px;margin-top:8px}
+  #status.err{color:#dc2626}
+  main{max-width:1400px;margin:auto;padding:8px 24px 40px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px}
+  @media (max-width:980px){main{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .player{aspect-ratio:16/9;background:#000}
+  .player iframe,.player>div{width:100%;height:100%;border:0}
+  .meta{padding:12px 16px}
+  .meta h2{font-size:17px;margin:0 0 4px}
+  .meta small{color:var(--muted)}
+  .meta a{color:var(--accent)}
+  .alts{padding:4px 16px 16px}
+  .alts h3{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:10px 0 8px}
+  .alt{display:flex;gap:10px;padding:8px;border-radius:10px;cursor:pointer;align-items:center}
+  .alt:hover{background:var(--accent-soft)}
+  .alt img{width:120px;border-radius:6px;flex:none}
+  .alt div{font-size:13px}
+  .alt b{display:block;font-weight:600;font-size:14px;line-height:1.3}
+  .tabs{display:flex;border-bottom:1px solid var(--line);align-items:center}
+  .tab{padding:12px 16px;border:0;border-radius:0;background:none;font-weight:600;color:var(--muted)}
+  .tab.on{color:var(--ink);box-shadow:inset 0 -2px 0 var(--accent)}
+  .tabs .sp{flex:1}
+  .tabs button.copy{margin-right:10px;padding:6px 10px;font-size:13px}
+  .pane{position:relative;padding:4px 20px 20px;max-height:calc(100vh - 210px);overflow:auto}
+  @media (max-width:980px){.pane{max-height:none}}
+  /* notes panel: same height as the video column, scrolls only up and down */
+  @media (min-width:981px){
+    .notes{display:flex;flex-direction:column;height:0;min-height:max(100%, 520px)}
+    .notes .tabs{flex:none}
+    .notes .pane{flex:1 1 auto;min-height:0;max-height:none}
+  }
+  .notes #sum,.notes #tr{overflow-x:hidden;overflow-wrap:break-word}
+  .notes .pane{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--muted) 45%,transparent) transparent}
+  .sumbar{margin:8px 0 2px}
+  .notes .pane pre{max-width:100%;overflow-x:auto;white-space:pre}
+  .notes .pane table{display:block;max-width:100%;overflow-x:auto}
+  .notes .pane img,.notes .pane svg{max-width:100%;height:auto}
+  .notes .pane code{overflow-wrap:anywhere}
+  .pane h2{font-size:17px;margin:20px 0 6px}
+  .pane h3{font-size:15px;margin:16px 0 4px}
+  .pane li{margin:3px 0}
+  a.ts{color:var(--accent);font-variant-numeric:tabular-nums;text-decoration:none;font-weight:600;cursor:pointer;white-space:nowrap}
+  a.ts:hover{text-decoration:underline}
+  .tline{display:grid;grid-template-columns:52px 1fr;gap:10px;margin:0;padding:8px 6px;border-radius:8px;line-height:1.6}
+  .tline{cursor:pointer;transition:background .2s}
+  .tline:hover{background:var(--accent-soft)}
+  .tline.now{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}
+  .tline.now a.ts{font-weight:800}
+  #sum li:has(a.ts), #sum h2:has(a.ts), #sum h3:has(a.ts), #sum h4:has(a.ts), #sum p:has(a.ts), #sum tr:has(a.ts){cursor:pointer;border-radius:6px}
+  #sum h3:has(a.ts):hover, #sum h2:has(a.ts):hover, #sum p:has(a.ts):hover, #sum tr:has(a.ts):hover{background:var(--accent-soft)}
+  #sum li:has(a.ts):hover{background:linear-gradient(var(--accent-soft),var(--accent-soft)) no-repeat 0 0/100% 1.6em}
+  .flash{animation:flash .9s ease}
+  @keyframes flash{0%{background:var(--accent);color:#fff}100%{background:transparent}}
+  .tline a.ts{font-size:12.5px;padding-top:2px;text-align:right}
+  .tline .katex{font-size:1.02em}
+  .empty{padding:60px 20px;text-align:center;color:var(--muted)}
+  .hidden{display:none !important}
+  .gear{background:none;border:0;font-size:18px;padding:4px 8px;color:var(--muted)}
+  h1{display:flex;align-items:center;justify-content:space-between}
+  #setup.hidden{display:none !important}
+  #setup{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:10}
+  #setup .box{background:var(--card);border-radius:14px;padding:22px 24px;width:min(520px,92vw);max-height:92vh;overflow:auto}
+  #setup h2{margin:0 0 4px;font-size:18px}
+  #setup p{color:var(--muted);font-size:13px;margin:4px 0 14px}
+  #setup label{display:block;font-weight:600;font-size:13px;margin:12px 0 4px}
+  #setup input[type=password],#setup input[type=text]{width:100%;min-width:0;padding:9px 11px;font-size:14px}
+  #setup .row{display:flex;gap:14px;font-size:14px}
+  #setup .row label{font-weight:400;margin:0;display:flex;gap:6px;align-items:center}
+  #setup .act{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+  #setup small{color:var(--muted)}
+
+  /* ---- live progress ---- */
+  #prog{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  #prog .top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .steps{display:flex;gap:6px;flex-wrap:wrap;flex:1}
+  .step{font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+  .step.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+  .step.done{color:var(--ink)}
+  .step.done::before{content:"✓ ";color:#16a34a}
+  #elapsed{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+  #cancel{padding:5px 12px;font-size:13px}
+  .bar{height:8px;background:var(--line);border-radius:999px;overflow:hidden;margin:10px 0 8px;position:relative}
+  .bar>i{display:block;height:100%;width:0;background:var(--accent);border-radius:999px;transition:width .35s ease}
+  .bar.busy>i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);animation:sweep 1.3s linear infinite}
+  .bar.err>i{background:#dc2626}
+  .bar.ok>i{background:#16a34a}
+  @keyframes sweep{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+  #pmsg{font-size:13px;color:var(--muted)}
+  #pmsg b{color:var(--ink);font-weight:600}
+  .skel{padding:16px 0}
+  .skel i{display:block;height:12px;border-radius:6px;margin:12px 0;background:linear-gradient(90deg,var(--line),var(--accent-soft),var(--line));background-size:200% 100%;animation:shim 1.4s ease infinite}
+  @keyframes shim{from{background-position:200% 0}to{background-position:-200% 0}}
+  .skel p{color:var(--muted);font-size:13px;margin:0 0 6px}
+  .caret::after{content:"▍";color:var(--accent);animation:blink 1s steps(2) infinite}
+  @keyframes blink{50%{opacity:0}}
+  /* ---- recent / history ---- */
+  .hbtns{display:flex;gap:4px;align-items:center}
+  .hbtn{background:none;border:1px solid transparent;font-size:14px;padding:6px 10px;color:var(--muted);font-weight:600;border-radius:9px}
+  .hbtn:hover,.hbtn.on{border-color:var(--line);color:var(--ink);background:var(--card)}
+  h1 .home{cursor:pointer}
+  .brand{display:flex;align-items:center;gap:12px;font-size:25px;font-weight:800;letter-spacing:-.015em;line-height:1}
+  .brand .logo{width:40px;height:40px;display:block;flex:none}
+  @font-face{font-family:"ekagraWM";src:url("/static/fonts/ekagra-wordmark.woff") format("woff");font-weight:800;font-display:swap}
+  .brand .bt{display:flex;flex-direction:column;gap:3px}
+  .brand .wm{color:var(--ink);font-family:"ekagraWM",system-ui,sans-serif;font-weight:800;font-size:27px;letter-spacing:-.01em}
+  @font-face{font-family:"ekagraHI";src:url("/static/fonts/ekagra-wordmark-hi.woff") format("woff");font-weight:800;font-display:swap}
+  .brand .wm.hi{font-family:"ekagraHI","Nirmala UI",sans-serif;font-size:29px;letter-spacing:0;line-height:1.15}
+  #uiLangBtn{font-weight:700;min-width:64px}
+
+  /* ---- steady layout in both languages: Hindi letters are taller than English ones, so every
+     line of text gets an exact height instead of the font's own; switching language moves nothing ---- */
+  button,select,input,.hbtn{line-height:20px}
+  .brand .bt{height:42px;justify-content:center}
+  .brand .wm,.brand .wm.hi{display:block;height:30px;line-height:30px;overflow:visible}
+  .brand .wm.hi{font-size:28px}
+  .brand .tg{display:block;height:14px;line-height:14px;white-space:nowrap}
+  .hero-title{line-height:30px;min-height:30px}
+  .hero .modeseg button{height:34px;line-height:18px;display:inline-flex;align-items:center;gap:6px}
+  .sbar #go,.sbar #lang{height:44px;line-height:20px}
+  .sbar #q{line-height:24px;height:48px}
+  .hero .hint{line-height:18px;height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .welcome .tagline{line-height:24px}
+  .welcome .wtext{line-height:20px}
+  .wfeats > span{line-height:18px}
+  .shelf-head h2{line-height:28px}
+  .shelf-head small,.shelf-head span{line-height:20px}
+  .book .bt{line-height:21px}
+  .book .bm{line-height:18px}
+  .book.new b{line-height:20px}.book.new small{line-height:16px}
+  #siteFoot{line-height:18px}
+  .lib-tabs button,.tab{line-height:20px}
+  #uiLangBtn{height:32px;display:inline-flex;align-items:center;justify-content:center}
+  /* footer stays at the bottom of the window even when the page is short */
+  body{display:flex;flex-direction:column;min-height:100vh}
+  body > header, body > main, body > #empty{width:100%;margin-left:auto;margin-right:auto;margin-top:0;margin-bottom:0}
+  #siteFoot{width:100%;max-width:1400px;margin:auto auto 0;padding:14px 24px 22px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;
+    font-size:12.5px;color:var(--muted)}
+  #siteFoot b{color:var(--head,var(--ink));font-weight:600}
+  .brand .tg{font-size:11px;font-weight:500;color:var(--muted,#8b887f);letter-spacing:0}
+  .brand .wm span{color:#c2410c}
+  :root[data-theme="dark"] .brand .wm span{color:#F7931E}
+  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .brand .wm span{color:#F7931E}}
+  .rm-legend i.lg-opt{background:#3a3934;border-style:dashed;border-color:#8b887f}
+  :root[data-theme="light"] .rm-legend i.lg-opt{background:#ECE8E1}
+  @media (prefers-color-scheme:light){:root:not([data-theme="dark"]) .rm-legend i.lg-opt{background:#ECE8E1}}
+  #themeBtn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:34px;padding:0}
+  #themeBtn svg{display:block}
+  /* light theme: softer optional nodes in the roadmap */
+  :root[data-theme="light"] .rm .sub.opt{background:#ECE8E1;color:#1a1a18}
+  @media (prefers-color-scheme:light){:root:not([data-theme="dark"]) .rm .sub.opt{background:#ECE8E1;color:#1a1a18}}
+  #recentPanel{position:absolute;right:24px;top:62px;width:min(460px,92vw);max-height:72vh;overflow:auto;z-index:8;
+    background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.28);padding:10px}
+  #recentPanel input{width:100%;min-width:0;padding:9px 11px;font-size:14px;margin-bottom:6px}
+  header{position:relative}
+  .ritem{display:flex;gap:10px;align-items:center;padding:7px;border-radius:10px;cursor:pointer;position:relative}
+  .ritem:hover{background:var(--accent-soft)}
+  .ritem img,.rcard .th{width:96px;aspect-ratio:16/9;border-radius:6px;object-fit:cover;background:var(--line);flex:none}
+  .ritem .t{font-size:13.5px;font-weight:600;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .ritem .m,.rcard .m{font-size:12px;color:var(--muted);margin-top:2px}
+  .q{display:inline-block;background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:0 8px;font-weight:600;font-size:11.5px;margin-right:4px}
+  .del{position:absolute;top:6px;right:6px;border:0;background:var(--card);color:var(--muted);width:24px;height:24px;
+    padding:0;border-radius:6px;font-size:15px;line-height:1;opacity:0;transition:opacity .15s}
+  .ritem:hover .del,.rcard:hover .del{opacity:1}
+  .del:hover{color:#dc2626}
+  #home{max-width:1400px;margin:auto;padding:4px 24px 40px}
+  #home h3{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:18px 0 10px;display:flex;justify-content:space-between;align-items:center}
+  #home h3 button{font-size:12px;padding:4px 10px;text-transform:none;letter-spacing:0}
+  .rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+  .rcard{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;cursor:pointer;position:relative;transition:transform .12s,border-color .12s}
+  .rcard:hover{transform:translateY(-2px);border-color:var(--accent)}
+  .rcard .th{width:100%;border-radius:0;display:block}
+  .rcard .b{padding:9px 11px 11px}
+  .rcard .t{font-size:13.5px;font-weight:600;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:35px}
+  .trbar{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px;color:var(--muted);
+    padding:10px 0;margin-bottom:8px;border-bottom:1px dashed var(--line);position:sticky;top:0;background:var(--card)}
+  .trbar button{font-size:12px;padding:5px 10px}
+  /* ---- maths ---- */
+  .pane .katex{font-size:1.06em}
+  .pane .katex-display{margin:.6em 0;overflow-x:auto;overflow-y:hidden;padding:2px 0}
+  .pane table{border-collapse:collapse;margin:10px 0;font-size:14px}
+  .pane th,.pane td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
+  .pane th{background:var(--accent-soft)}
+  .pane code{background:var(--accent-soft);padding:1px 5px;border-radius:5px;font-size:.92em}
+
+  /* ---- wide-video layout ---- */
+  .tabs .tbtn{margin-right:6px;padding:6px 10px;font-size:13px}
+  #showNotes{display:none}
+  main.wide{grid-template-columns:minmax(0,1fr) 46px}
+  main.wide .notes .tabs, main.wide .notes .pane{display:none !important}
+  main.wide #showNotes{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;height:100%;min-height:240px;
+    border:0;border-radius:0;background:none;color:var(--muted);font-weight:600;padding:14px 0;cursor:pointer}
+  main.wide #showNotes:hover{color:var(--accent);background:var(--accent-soft)}
+  main.wide #showNotes span{writing-mode:vertical-rl;letter-spacing:.08em}
+  main.wide .player{width:min(100%, calc((100vh - 230px) * 16 / 9));margin:0 auto}
+  @media (max-width:980px){main.wide{grid-template-columns:1fr}}
+  .trtools{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .seg button{border:0;border-radius:0;padding:5px 10px;font-size:12px;background:none;color:var(--muted)}
+  .seg button.on{background:var(--accent);color:#fff}
+  /* ---- roadmap (inspired by roadmap.sh, in ekagra colours) ---- */
+  .rm{--mile:#F7931E;--mile-ink:#1A1A18;--sub:#F3E7D8;--sub-ink:#1A1A18;--done:#16a34a;--doing:#3b82f6;--link:#8b887f}
+  .rm-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;padding:14px 0 6px}
+  .rm-eyebrow{font-size:11px;font-weight:800;letter-spacing:.1em;color:var(--accent)}
+  .rm-head h2{margin:4px 0 4px;font-size:20px}
+  .rm-head p{margin:0;color:var(--muted);font-size:14px;max-width:62ch}
+  .rm-actions{display:flex;gap:6px;flex-wrap:wrap}
+  .rm-actions button{font-size:12.5px;padding:6px 10px}
+  .rm-prog{display:flex;align-items:center;gap:10px;margin:10px 0 4px;font-size:12.5px;color:var(--muted)}
+  .rm-prog .bar{flex:1;margin:0;height:7px}
+  .rm-prog .bar i{background:var(--done)}
+  .rm-legend{display:flex;flex-wrap:wrap;gap:10px 14px;font-size:12px;color:var(--muted);margin:8px 0 6px}
+  .rm-legend span{display:inline-flex;align-items:center;gap:6px}
+  .rm-legend i{display:inline-block;width:16px;height:11px;border-radius:3px;border:1.5px solid #1a1a18}
+  .rm-pre{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:12px 0 4px;font-size:12.5px;color:var(--muted)}
+  .rm-topic{font-size:12.5px;padding:4px 10px;border-radius:999px;border:1px dashed var(--muted);background:none;color:var(--ink)}
+  .rm-topic:hover{border-color:var(--accent);color:var(--accent)}
+  .rm-graph{position:relative;margin:18px 0 8px}
+  .rm-links{position:absolute;inset:0;pointer-events:none;overflow:visible}
+  .rm-links .spine{stroke:var(--mile);stroke-width:3;fill:none}
+  .rm-links .branch{stroke:var(--link);stroke-width:1.6;stroke-dasharray:5 4;fill:none}
+  .rm-row{position:relative;display:grid;align-items:center;margin-bottom:34px}
+  .rm-compact .rm-row{grid-template-columns:minmax(140px,44%) 1fr;column-gap:34px}
+  .rm-compact .rm-subs.left{display:none}
+  .rm-full .rm-row{grid-template-columns:1fr minmax(220px,300px) 1fr;column-gap:70px}
+  .rm-subs{display:flex;flex-direction:column;gap:9px}
+  .rm-full .rm-subs.left{align-items:flex-end}
+  .rm-full .rm-subs.right{align-items:flex-start}
+  .rm .node{position:relative;z-index:1;display:flex;align-items:center;gap:8px;text-align:left;cursor:pointer;
+    border:2px solid #1a1a18;border-radius:8px;font-weight:600;line-height:1.3;transition:transform .12s, box-shadow .12s}
+  .rm .node:hover{transform:translateY(-1px);box-shadow:0 4px 0 #0006}
+  .rm .node .nt{flex:1;min-width:0}
+  .rm .mile{background:var(--mile);color:var(--mile-ink);padding:12px 14px;font-size:15px;font-weight:800;justify-content:center;text-align:center}
+  .rm .sub{background:var(--sub);color:var(--sub-ink);padding:8px 11px;font-size:13.5px;max-width:300px;width:100%}
+  .rm .sub.opt{background:#3a3934;color:#ecebe6;border-style:dashed;border-color:#8b887f}
+  .rm .nts{font-size:11.5px;font-weight:700;background:#0000001a;border-radius:999px;padding:2px 7px;white-space:nowrap}
+  .rm .sub.opt .nts{background:#ffffff1a}
+  .rm .nts:hover{background:#00000033}
+  .rm .node .st{width:18px;height:18px;border-radius:50%;flex:none;display:none;align-items:center;justify-content:center;font-size:11px;color:#fff}
+  .rm .node.done{opacity:.72}
+  .rm .node.done .nt{text-decoration:line-through;text-decoration-thickness:2px}
+  .rm .node.done .st{display:flex;background:var(--done)}
+  .rm .node.doing{box-shadow:0 0 0 3px var(--doing)}
+  .rm .node.doing .st{display:flex;background:var(--doing)}
+  .rm .node.skip{opacity:.4;filter:grayscale(1)}
+  .rm-next{margin:26px 0 10px}
+  .rm-next h3{font-size:15px;margin:0 0 10px}
+  .rm-next .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+  .rm-next button{text-align:left;padding:12px 14px;border-radius:10px;font-size:13px;line-height:1.4;color:var(--muted)}
+  .rm-next button b{display:block;color:var(--ink);font-size:14px;margin-bottom:3px}
+  .rm-next button:hover{border-color:var(--accent)}
+  .rm-cta{text-align:center;padding:40px 16px;color:var(--muted)}
+  .rm-cta svg{color:var(--accent)}
+  .rm-cta h3{color:var(--ink);font-size:18px;margin:10px 0 6px}
+  .rm-cta p{max-width:46ch;margin:0 auto 16px;font-size:14px;line-height:1.55}
+  #rmFull{position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto;padding:10px 32px 40px}
+  #rmFull .rm{max-width:1200px;margin:0 auto}
+  #rmCard{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}
+  #rmCard .box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 22px;width:min(440px,92vw)}
+  #rmCard .kind{font-size:11px;font-weight:800;letter-spacing:.1em;color:var(--accent)}
+  #rmCard h3{margin:6px 0 8px;font-size:19px}
+  #rmCard p{margin:0 0 14px;color:var(--muted);font-size:14px;line-height:1.55}
+  #rmCard .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  #rmCard .seg button{padding:7px 12px;font-size:13px}
+  #rmCard .seg button.on[data-st="done"]{background:#16a34a;color:#fff}
+  #rmCard .seg button.on[data-st="doing"]{background:#3b82f6;color:#fff}
+  #rmCard .lbl{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:12px 0 4px}
+  #rmCard .def{font-size:15px;line-height:1.55;color:var(--ink)}
+  #rmCard .def p{margin:0;color:var(--ink);font-size:15px}
+  #rmCard .box{width:min(500px,92vw)}
+  #rmCard .seg button.on[data-st="skip"]{background:#6b6a65}
+  .linkbtn{background:none;border:0;padding:0;font:inherit;color:var(--accent);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+  .linkbtn:hover{color:var(--ink)}
+  .linkbtn:disabled{opacity:.5;cursor:wait}
+  /* ---- quick explain ---- */
+  /* ---- search hero: formal, edtech-style panel ---- */
+  #f.hero{display:block;margin-top:16px;padding:22px 24px 16px;border-radius:16px;background:#12263F;border:1px solid #12263F;color:#fff;
+    box-shadow:0 1px 2px rgba(16,24,40,.06),0 4px 12px rgba(16,24,40,.06)}
+  :root[data-theme="dark"] #f.hero{background:#15253a;border-color:#24384f}
+  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #f.hero{background:#15253a;border-color:#24384f}}
+  .hero-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  .hero-title{font-size:21px;font-weight:700;letter-spacing:-.01em;color:#fff;margin:0}
+  .hero-title span{color:#F7B267}
+  .hero .modeseg{border-radius:10px;padding:3px;gap:2px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14)}
+  .hero .modeseg button{border-radius:8px;padding:8px 14px;color:rgba(255,255,255,.78);transition:background .15s,color .15s}
+  .hero .modeseg button:hover{color:#fff}
+  .hero .modeseg button.on{background:#fff;color:#12263F}
+  .sbar{display:flex;align-items:center;gap:6px;background:#fff;border:1px solid #d5dce6;border-radius:12px;padding:6px 6px 6px 16px;transition:box-shadow .15s}
+  .sbar:focus-within{box-shadow:0 0 0 3px rgba(255,255,255,.28)}
+  .sbar .sicon{flex:none;color:#5B6B80}
+  .sbar #q{flex:1;min-width:200px;border:0;background:transparent;font-size:18px;padding:12px 8px;outline:none;color:#1A1A18}
+  .sbar #q::placeholder{color:#8a93a0}
+  .sbar #lang{border:0;border-left:1px solid #e3e7ee;border-radius:0;background:transparent;color:#3d4756;font-weight:600;padding:10px 10px;cursor:pointer;color-scheme:light}
+  .sbar #go{padding:12px 22px;border:0;border-radius:9px;font-size:15px;font-weight:700;background:#C2410C;color:#fff;transition:background .15s}
+  .sbar #go:hover:not(:disabled){background:#a8370a}
+  .hero .hint{display:block;margin-top:10px;font-size:12px;color:rgba(255,255,255,.62)}
+  .hero kbd{font:600 11px system-ui,sans-serif;border:1px solid rgba(255,255,255,.3);border-radius:4px;padding:0 5px;color:#fff}
+  @media (max-width:760px){.sbar{flex-wrap:wrap;padding:8px}.sbar #q{min-width:0;flex:1 1 calc(100% - 44px)}.sbar #lang{border-left:0}.sbar #go{flex:1}}
+  .modeseg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
+  .modeseg button{border:0;border-radius:0;background:none;color:var(--muted);font-weight:600;padding:10px 14px;display:inline-flex;align-items:center;gap:7px}
+  .modeseg button.on{background:var(--accent-soft);color:var(--accent)}
+  #exDrawer{position:fixed;top:0;right:0;bottom:0;width:min(600px,100vw);z-index:25;background:var(--card);border-left:1px solid var(--line);
+    box-shadow:-18px 0 40px rgba(0,0,0,.25);display:flex;flex-direction:column}
+  #exDrawer .exhead{display:flex;gap:10px;align-items:flex-start;padding:18px 20px 10px;border-bottom:1px solid var(--line)}
+  #exDrawer .exhead h2{margin:2px 0 2px;font-size:22px;line-height:1.2}
+  #exDrawer .eyebrow{font-size:11px;font-weight:800;letter-spacing:.1em;color:var(--accent)}
+  #exCtx{font-size:12.5px;color:var(--muted)}
+  #exDrawer .iconbtn{flex:none;width:34px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+  #exStatus{font-size:12.5px;color:var(--muted);padding:8px 20px 0;min-height:18px}
+  #exBody{flex:1;max-height:none;padding:4px 22px 14px}
+  #exBody h2{font-size:16px;margin:18px 0 6px;color:var(--accent)}
+  #exRelated{padding:0 22px}
+  #exRelated .lbl{font-size:12px;font-weight:700;color:var(--muted);margin:4px 0 8px}
+  #exRelated .chips{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px}
+  #exRelated button{font-size:13px;padding:5px 11px;border-radius:999px}
+  #exRelated button:hover{border-color:var(--accent);color:var(--accent)}
+  #exDrawer .exfoot{display:flex;gap:8px;flex-wrap:wrap;padding:12px 20px 16px;border-top:1px solid var(--line)}
+  #exDrawer .exfoot small{flex-basis:100%;color:var(--muted);font-size:11.5px}
+  #selExplain{position:fixed;z-index:26;padding:7px 12px;font-size:13px;border-radius:9px;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+  .rcard .th.exth,.ritem img.exth{object-fit:contain;padding:18px;box-sizing:border-box;background:var(--accent-soft)}
+  /* ---- home library: tabs, search, pages ---- */
+  :root{--head:#12263F}
+  :root[data-theme="dark"]{--head:#ecebe6}
+  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--head:#ecebe6}}
+  .welcome{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;text-align:left;color:var(--muted);
+    margin:16px 0 4px;padding:14px 18px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+  .welcome .tagline{font-size:17px;font-weight:700;color:var(--head);letter-spacing:-.01em;margin-bottom:2px}
+  .welcome .wtext{font-size:14px}
+  .wfeats{display:flex;gap:8px;flex-wrap:wrap}
+  .wfeats > span{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--head);background:var(--bg);
+    border:1px solid var(--line);border-radius:999px;padding:5px 11px}
+  .wfeats svg{color:#16a34a;flex:none}
+  .lib-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0 12px}
+  .lib-tabs{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
+  .lib-tabs button{border:0;border-radius:0;background:none;color:var(--muted);font-weight:600;padding:9px 14px;display:inline-flex;align-items:center;gap:8px}
+  .lib-tabs button.on{background:var(--accent-soft);color:var(--accent)}
+  .lib-tabs .badge{margin:0}
+  #libSearch{flex:1;min-width:180px;max-width:420px;padding:9px 12px;font-size:14px}
+  .lib-pager{margin-left:auto;display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .lib-pager button{width:34px;height:34px;padding:0;font-size:16px}
+  .lib-pager button:disabled{opacity:.35;cursor:default}
+  #libGrid{display:grid;gap:14px}
+  .xcard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 34px 12px 14px;cursor:pointer;position:relative;
+    transition:transform .12s,border-color .12s;height:104px;box-sizing:border-box;overflow:hidden}
+  .xcard:hover{transform:translateY(-2px);border-color:var(--accent)}
+  .xcard:hover .del{opacity:1}
+  .xcard .t{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .xcard .s{font-size:12.5px;color:var(--muted);line-height:1.4;margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;height:35px}
+  .xcard .m{font-size:11.5px;color:var(--muted);margin-top:5px}
+  .lib-empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:44px 16px;border:1px dashed var(--line);border-radius:12px;font-size:14px}
+  /* ---- books ---- */
+  #bookChip{display:inline-flex;align-items:center;gap:7px;max-width:260px}
+  #bookChip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #bookChip.in{border-color:var(--line);color:var(--ink);background:var(--card)}
+  .shelf-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:16px 0 12px}
+  .shelf-head h2{margin:0;font-size:18px;color:var(--head);display:flex;align-items:center;gap:8px}
+  .shelf-head h2 .cnt{font-size:12px;font-weight:600;color:var(--muted);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:1px 9px}
+  .shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}
+  .book{position:relative;display:flex;flex-direction:column;text-align:left;height:192px;padding:20px 16px 14px;font:inherit;
+    border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);overflow:hidden;
+    box-shadow:0 1px 2px rgba(16,24,40,.04);transition:transform .15s,box-shadow .15s}
+  .book::before{content:"";position:absolute;left:0;right:0;top:0;height:5px;background:var(--bc,#F7931E)}
+  .book:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(16,24,40,.10)}
+  .book .bi{width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex:none;margin-bottom:10px;
+    color:var(--bc,#F7931E);background:color-mix(in srgb,var(--bc,#F7931E) 14%,transparent)}
+  .book .bt{font-size:16px;font-weight:700;color:var(--head);line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .book .bm{margin-top:auto;font-size:12px;color:var(--muted);line-height:1.5;display:flex;justify-content:space-between;align-items:flex-end;gap:8px}
+  .book .open{font-weight:700;color:var(--accent);white-space:nowrap}
+  .book.new{align-items:center;justify-content:center;gap:6px;border:1.5px dashed color-mix(in srgb,var(--head) 30%,transparent);background:transparent;box-shadow:none;padding:16px}
+  .book.new::before{display:none}
+  .book.new .plus{width:42px;height:42px;border-radius:50%;background:var(--head);color:var(--card);display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:600;margin-bottom:4px}
+  .book.new b{color:var(--head);font-size:15px}
+  .book.new small{color:var(--muted);font-size:12px;font-weight:400}
+  .book.loose{--bc:#8b887f}
+  .bookwrap{position:relative;display:flex}.bookwrap>.book{flex:1;min-width:0}
+  .bk-dl{position:absolute;top:16px;right:12px;width:34px;height:34px;padding:0;display:flex;align-items:center;justify-content:center;
+    border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--head);z-index:1}
+  .bk-dl:hover{border-color:var(--accent);color:var(--accent)}
+  .bk-dl.busy{cursor:wait;color:var(--accent);animation:dlpulse 1s ease-in-out infinite alternate}
+  @keyframes dlpulse{from{opacity:1}to{opacity:.45}}
+  .bookbar button.dl{display:inline-flex;align-items:center;gap:6px}
+  #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:min(640px,92vw);z-index:60;background:var(--head);color:var(--card);
+    padding:11px 16px;border-radius:10px;font-size:13.5px;line-height:1.45;box-shadow:0 10px 30px rgba(16,24,40,.25)}
+  #toast.err{background:#B91C1C;color:#fff}
+  .bookbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0 0}
+  .bookbar h2{margin:0;font-size:19px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .bookbar button{font-size:12.5px;padding:6px 10px}
+  .bookbar .dot{width:12px;height:22px;border-radius:3px;background:var(--bc,#F7931E);flex:none}
+  .mv{position:absolute;top:6px;right:34px;border:0;background:var(--card);color:var(--muted);width:24px;height:24px;padding:0;border-radius:6px;
+    display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .15s}
+  .rcard:hover .mv,.xcard:hover .mv{opacity:1}
+  .mv:hover{color:var(--accent)}
+  .xcard{padding-right:62px}
+  #bookDlg{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}
+  #bookDlg .box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 22px;width:min(440px,92vw);max-height:86vh;overflow:auto}
+  #bookDlg h3{margin:0 0 6px;font-size:18px}
+  #bookDlg p{margin:0 0 12px;color:var(--muted);font-size:13.5px;line-height:1.5}
+  #bookDlg input[type=text]{width:100%;min-width:0;padding:10px 12px;font-size:15px}
+  #bookDlg .chk{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;margin-top:12px;color:var(--ink)}
+  #bookDlg .act{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+  #bookDlg .err{color:#dc2626;font-size:13px;min-height:18px;margin-top:8px}
+  #bookDlg .pick{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+  #bookDlg .pick button{text-align:left;display:flex;align-items:center;gap:10px;padding:9px 12px}
+  #bookDlg .pick .dot{width:8px;height:18px;border-radius:2px;background:var(--bc,#8b887f);flex:none}
+  #bookDlg .danger{background:#dc2626;border-color:#dc2626;color:#fff}
+  .badge{font-size:11px;background:var(--line);border-radius:999px;padding:1px 7px;margin-left:4px;font-weight:600}
+.setup-guide{margin:2px 0 6px;font-size:13px;color:var(--muted,#5B5853)}
+.linkbtn{background:none;border:0;padding:0;font:inherit;font-weight:600;color:#C2410C;text-decoration:underline;cursor:pointer}
+.linkbtn:hover{color:#9A3412}
+  /* ---- app switch: ekagra <-> ekagra. Scientific ---- */
+  @font-face{font-family:"sciSerif";src:url("/scientific/static/fonts/instrument-serif-italic.woff2") format("woff2");font-style:italic;font-display:swap}
+  @font-face{font-family:"sciHI";src:url("/scientific/static/fonts/tiro-devanagari-hindi-italic.woff2") format("woff2");font-style:italic;font-display:swap}
+  .appswitch{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--line);border-radius:999px;padding:3px;margin-right:8px;background:var(--bg)}
+  .appswitch a{display:inline-flex;align-items:center;height:28px;padding:0 13px;border-radius:999px;text-decoration:none;color:var(--muted);white-space:nowrap;line-height:28px}
+  .appswitch a:hover{color:var(--ink)}
+  .appswitch a.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.16)}
+  .appswitch .ek{font-family:"ekagraWM",system-ui,sans-serif;font-weight:800;font-size:14.5px;letter-spacing:-.01em}
+  .appswitch .ek b{color:#F7931E;font-weight:800}
+  .appswitch .sc{font-family:"sciSerif",Georgia,serif;font-style:italic;font-size:18px;color:#2B78E4}
+  .appswitch .hi{display:none}
+  :root[data-ui="hi"] .appswitch .en{display:none}
+  :root[data-ui="hi"] .appswitch .hi{display:inline}
+  .appswitch .ek.hi{font-family:"ekagraHI","Nirmala UI",sans-serif;font-size:15px}
+  .appswitch .sc.hi{font-family:"sciHI","Nirmala UI",serif;font-size:16px}
+  :root[data-theme="dark"] .appswitch .sc{color:#7FB0F5}
+  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .appswitch .sc{color:#7FB0F5}}
+</style>
 </head>
 <body>
-
-<header class="topbar">
-  <a class="brand" href="/" aria-label="{{ app_name }}">
-    <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="" width="34" height="34">
-    <span class="wordmark lang-en"><span class="ek">ekagra<span class="dot">.</span></span> <span class="sci">Scientific</span></span>
-    <span class="wordmark lang-hi"><span class="ek-hi">एकाग्र<span class="dot">.</span></span> <span class="sci-hi">वैज्ञानिक</span></span>
-  </a>
-
-  <nav class="tabs" aria-label="Main">
-    <button class="tab active" data-view="home" data-i18n="nav.home">Home</button>
-    <button class="tab" data-view="papers" data-i18n="nav.papers">Papers</button>
-    <button class="tab" data-view="library" data-i18n="nav.library">Library</button>
-  </nav>
-
-  <div class="tools">
-    <button class="ai-chip" id="aiChip" title="AI service">
-      <span class="led"></span><span id="aiChipText">AI: …</span>
-    </button>
-    <button class="btn-ghost" id="langBtn" aria-label="Switch language">हिंदी</button>
-    <button class="icon-btn" id="settingsBtn" aria-label="Settings" title="Settings">⚙</button>
+<header>
+  <h1><div class="home brand" id="homeLink" title="Home"><img class="logo" src="/static/icon-192.png" alt=""><span class="bt"><span class="wm" id="wordmark">ekagra<span>.</span></span><small class="tg" data-i18n>Focused learning, from curiosity to mastery.</small></span></div>
+    <div class="hbtns"><nav class="appswitch" aria-label="Switch app"><a href="/ekagra" class="on" aria-current="page" title="ekagra: learn from videos"><span class="ek en">ekagra<b>.</b></span><span class="ek hi">एकाग्र<b>.</b></span></a><a href="/scientific/" title="ekagra. Scientific: read research papers"><span class="sc en">Scientific</span><span class="sc hi">वैज्ञानिक</span></a></nav><button class="hbtn" id="bookChip" type="button"></button><button class="hbtn" id="recentBtn" title="Previously searched" data-i18n-title="Previously searched">🕘 <span data-i18n>Recent</span></button>
+    <button class="hbtn" id="uiLangBtn" type="button"></button>
+    <button class="hbtn" id="themeBtn" type="button" aria-label="Theme"></button>
+    <button class="gear" id="gear" title="Settings" data-i18n-title="Settings">⚙</button></div></h1>
+  <div id="recentPanel" class="hidden">
+    <input id="rfilter" type="text" placeholder="Filter your saved notes…" data-i18n-ph="Filter your saved notes…" autocomplete="off">
+    <div id="rlist"></div>
   </div>
+  <form id="f" class="hero">
+    <div class="hero-top">
+      <h2 class="hero-title" data-i18n-html>What would you like to <span>learn</span> today?</h2>
+      <div class="modeseg" role="group" aria-label="What to do">
+        <button type="button" data-mode="video" class="on" aria-pressed="true"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"></rect><path d="M10 9l5 3-5 3z"></path></svg><span data-i18n>Video lesson</span></button>
+        <button type="button" data-mode="explain" aria-pressed="false"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"></path><path d="M10 22h4"></path><path d="M12 2a7 7 0 0 0-4 12.7V16h8v-1.3A7 7 0 0 0 12 2z"></path></svg><span data-i18n>Explain a term</span></button>
+      </div>
+    </div>
+    <div class="sbar">
+      <svg class="sicon" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+      <input id="q" type="text" placeholder="What do you want to learn? e.g. backpropagation intuition" autofocus>
+      <select id="lang" title="Language of the notes" data-i18n-title="Language of the notes">
+        <option value="English" data-i18n>English</option><option value="Hindi" data-i18n>Hindi</option><option value="Hinglish" data-i18n>Hinglish</option>
+      </select>
+      <button class="primary" id="go">Find &amp; summarise</button>
+    </div>
+    <span class="hint" data-i18n-html>Press <kbd>Enter</kbd> to search · notes in English, Hindi or Hinglish</span>
+  </form>
+  <div id="prog" class="hidden">
+    <div class="top">
+      <div class="steps">
+        <span class="step" data-s="search" data-i18n>1 · Search YouTube</span>
+        <span class="step" data-s="pick" data-i18n>2 · Pick best video</span>
+        <span class="step" data-s="transcript" data-i18n>3 · Get transcript</span>
+        <span class="step" data-s="notes" data-i18n>4 · Write notes</span>
+      </div>
+      <span id="elapsed">0s</span>
+      <button type="button" id="cancel" data-i18n>Cancel</button>
+      <button type="button" id="retry" class="primary hidden" data-i18n>Try again</button>
+    </div>
+    <div class="bar busy" id="bar"><i></i></div>
+    <div id="pmsg" data-i18n>Starting…</div>
+  </div>
+  <div id="status"></div>
 </header>
 
-<main id="main">
-  <!-- HOME -->
-  <section class="view" data-view="home">
-    <div class="hero">
-      <div class="hero-inner">
-        <p class="eyebrow" data-i18n="hero.eyebrow">Free research companion · for scholars and faculty</p>
-        <h1 data-i18n="hero.title">Read papers with focus.</h1>
-        <p class="hero-sub" data-i18n="hero.sub">Find the right papers, understand them as an interactive roadmap, ask questions with page-cited answers, and keep everything in your research library.</p>
-
-        <form class="search" id="heroSearch" role="search">
-          <span class="search-ico" aria-hidden="true">⌕</span>
-          <input id="heroQuery" type="search" autocomplete="off" data-i18n-ph="hero.placeholder"
-                 placeholder="Search a topic, paper title, DOI or arXiv ID…">
-          <button type="submit" class="btn-primary" data-i18n="hero.search">Search</button>
-        </form>
-
-        <div class="hero-actions">
-          <button class="btn-outline-light" id="uploadBtn"><span aria-hidden="true">⬆</span> <span data-i18n="hero.upload">Upload a PDF</span></button>
-          <button class="btn-outline-light" id="arxivBtn"><span aria-hidden="true">↗</span> <span data-i18n="hero.arxiv">Open an arXiv link</span></button>
-          <input type="file" id="pdfInput" accept="application/pdf" hidden>
-        </div>
-
-        <p class="sources"><span data-i18n="hero.sources">Searches free sources:</span> arXiv · Semantic Scholar · OpenAlex · Crossref · Unpaywall</p>
-      </div>
-    </div>
-
-    <div class="container">
-      <div class="section-head">
-        <h2 data-i18n="home.what">What you can do</h2>
-        <span class="pill" data-i18n="home.phase">Phase 1 · in development</span>
-      </div>
-
-      <div class="cards">
-        <article class="card flagship">
-          <div class="card-top"><span class="glyph">◇</span><span class="tag research" data-i18n="card.flagship">Flagship</span></div>
-          <h3 data-i18n="card.roadmap.t">Paper Roadmap</h3>
-          <p data-i18n="card.roadmap.d">Turn a paper into an interactive mind map, with relevance to your research, a reuse kit, flags &amp; gaps and a glossary.</p>
-        </article>
-        <article class="card">
-          <div class="card-top"><span class="glyph">¶</span></div>
-          <h3 data-i18n="card.notes.t">Paper notes</h3>
-          <p data-i18n="card.notes.d">Summary, key ideas, method, results and limitations. Every claim links to its page.</p>
-        </article>
-        <article class="card">
-          <div class="card-top"><span class="glyph">?</span></div>
-          <h3 data-i18n="card.ask.t">Ask the paper</h3>
-          <p data-i18n="card.ask.d">Questions answered with page and paragraph citations that open the PDF at that spot.</p>
-        </article>
-        <article class="card">
-          <div class="card-top"><span class="glyph">⌕</span></div>
-          <h3 data-i18n="card.find.t">Find papers + talks</h3>
-          <p data-i18n="card.find.d">Ranked papers for a topic, each paired with the best explainer video, timestamps matched to sections.</p>
-        </article>
-        <article class="card">
-          <div class="card-top"><span class="glyph">▤</span></div>
-          <h3 data-i18n="card.lib.t">Research library</h3>
-          <p data-i18n="card.lib.d">Projects, reading status, tags and notes, with BibTeX export.</p>
-        </article>
-      </div>
-
-      <div class="section-head">
-        <h2 data-i18n="home.recent">Your library</h2>
-      </div>
-      <div class="empty" id="libraryEmpty">
-        <p class="empty-title" data-i18n="home.empty.t">No papers yet.</p>
-        <p data-i18n="home.empty.d">Upload a PDF, open an arXiv link or search a topic to add your first paper.</p>
-      </div>
-    </div>
+<main id="main" class="hidden">
+  <section class="card">
+    <div class="player"><div id="player"></div></div>
+    <div class="meta" id="meta"></div>
+    <div class="alts" id="alts"></div>
   </section>
-
-  <!-- PAPERS (placeholder) -->
-  <section class="view" data-view="papers" hidden>
-    <div class="container">
-      <div class="section-head"><h2 data-i18n="nav.papers">Papers</h2></div>
-      <div class="empty"><p class="empty-title" data-i18n="soon.t">Coming next</p><p data-i18n="soon.papers">Opened papers, their roadmaps and notes will appear here.</p></div>
+  <section class="card notes">
+    <button type="button" id="showNotes" title="Show the notes again" data-i18n-title="Show the notes again"><b>⇤</b><span data-i18n>Show notes</span></button>
+    <div class="tabs">
+      <button class="tab on" data-p="sum" data-i18n>Summary</button>
+      <button class="tab" data-p="tr"><span data-i18n>Transcript</span> <span class="badge hidden" id="trn"></span></button>
+      <button class="tab" data-p="rm" data-i18n>Roadmap</button>
+      <span class="sp"></span>
+      <button class="copy tbtn" id="wideBtn" title="Hide the notes panel and make the video wider" data-i18n-title="Hide the notes panel and make the video wider">⇥ Wide video</button>
+      <button class="copy" id="copy" data-i18n>Copy notes</button>
     </div>
-  </section>
-
-  <!-- LIBRARY (placeholder) -->
-  <section class="view" data-view="library" hidden>
-    <div class="container">
-      <div class="section-head"><h2 data-i18n="nav.library">Library</h2></div>
-      <div class="empty"><p class="empty-title" data-i18n="soon.t">Coming next</p><p data-i18n="soon.library">Projects, reading status, tags and BibTeX export will appear here.</p></div>
-    </div>
+    <div class="pane" id="sum"></div>
+    <div class="pane hidden" id="tr"></div>
+    <div class="pane hidden" id="rm"></div>
   </section>
 </main>
+<div id="empty"><div id="home">
+  <div class="welcome"><div><div class="tagline" data-i18n>Study, not scroll.</div><div class="wtext" data-i18n>Type a topic. You'll get the single best video to watch, and notes you can read instead.</div></div>
+    <div class="wfeats"><span><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"></path></svg><span data-i18n>One best video</span></span><span><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"></path></svg><span data-i18n>Notes to read</span></span><span><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"></path></svg><span data-i18n>No feed, no Shorts, no autoplay</span></span></div></div>
+  <div id="homeShelf"></div>
+  <div id="homeRecent"></div>
+</div></div>
+<footer id="siteFoot"><span id="footCopy"></span><span id="footDev"></span></footer>
 
-<footer class="footer">
-  <span>© {{ year }} Centre for Development of Advanced Computing (C-DAC). All rights reserved.</span>
-  <span class="sep">·</span>
-  <span>Developed by C-DAC Centre in North East</span>
-  <span class="ver">v{{ version }}</span>
-</footer>
-
-<!-- Settings -->
-<div class="scrim" id="scrim" hidden></div>
-<div class="modal" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="setTitle" hidden>
-  <div class="modal-head">
-    <h2 id="setTitle" data-i18n="set.title">Settings</h2>
-    <button class="icon-btn" id="settingsClose" aria-label="Close">✕</button>
+<aside id="exDrawer" class="hidden" aria-label="Explanation">
+  <div class="exhead">
+    <button type="button" id="exBack" class="iconbtn hidden" title="Back to the previous term" aria-label="Back">←</button>
+    <div style="flex:1;min-width:0"><div class="eyebrow" data-i18n>QUICK EXPLAIN</div><h2 id="exTerm"></h2><div id="exCtx"></div></div>
+    <button type="button" id="exClose" class="iconbtn" title="Close (Esc)" aria-label="Close">✕</button>
   </div>
-  <form class="modal-body" id="settingsForm" autocomplete="off">
-    <p class="hint"><span data-i18n="set.hint">Keys are saved only on this computer, in the .env file.</span>
-      <a href="/setup" id="setupLink" data-i18n="set.howto">How to get free keys →</a></p>
+  <div id="exStatus"></div>
+  <div id="exBody" class="pane"></div>
+  <div id="exRelated"></div>
+  <div class="exfoot">
+    <button type="button" id="exVideo" class="primary" data-i18n>Find a video lesson on this</button>
+    <button type="button" id="exCopy" data-i18n>Copy</button>
+    <small data-i18n>AI-written explanation. Check important facts in your textbook.</small>
+  </div>
+</aside>
+<button type="button" id="selExplain" class="primary hidden"></button>
+<div id="rmFull" class="hidden"></div>
+<div id="bookDlg" class="hidden"><div class="box" role="dialog" aria-modal="true"></div></div>
+<div id="rmCard" class="hidden"><div class="box" role="dialog" aria-modal="true" aria-labelledby="rmCardTitle"></div></div>
+<div id="setup" class="hidden"><form class="box" id="sf">
+  <h2 data-i18n>Settings</h2>
+  <p data-i18n>Keys are saved only on this computer (in the app's .env file). Leave a key blank to keep the saved one.</p>
+  <div class="setup-guide"><span data-i18n>New to API keys?</span> <button type="button" id="s_guide" class="linkbtn" data-i18n>Open the step-by-step setup page</button></div>
+  <label>YouTube Data API key <small data-ok="youtube_key"></small></label>
+  <input type="password" id="s_yt" placeholder="AIza…" autocomplete="off">
+  <small>Google Cloud Console → enable “YouTube Data API v3” → Credentials → Create API key</small>
+  <label data-i18n>Who writes the notes?</label>
+  <div class="row" style="flex-wrap:wrap">
+    <label><input type="radio" name="prov" value="gemini"> Gemini (free API)</label>
+    <label><input type="radio" name="prov" value="groq"> Groq (free API)</label>
+    <label><input type="radio" name="prov" value="ollama"> Ollama (local)</label>
+    <label><input type="radio" name="prov" value="anthropic"> Claude (paid)</label>
+  </div>
+  <div data-for="gemini"><label>Gemini API key <small data-ok="gemini_key"></small></label>
+    <input type="password" id="s_gk" placeholder="Leave blank to reuse the YouTube key" autocomplete="off">
+    <small>Free at aistudio.google.com/apikey, or one Google key allowed for both APIs</small></div>
+  <div data-for="anthropic"><label>Anthropic API key <small data-ok="anthropic_key"></small></label>
+    <input type="password" id="s_ak" placeholder="sk-ant-…" autocomplete="off"></div>
+  <div data-for="ollama"><label>Ollama model</label>
+    <input type="text" id="s_om" placeholder="llama3.1"></div>
+  <label for="s_speed" data-i18n>AI speed</label>
+  <select id="s_speed" style="width:100%">
+    <option value="fast" data-i18n>Fast: answers start in seconds (recommended)</option>
+    <option value="balanced" data-i18n>Balanced: a little more reasoning</option>
+    <option value="thorough" data-i18n>Thorough: deepest reasoning, can take a minute or more</option>
+  </select>
+  <label>Groq API key <small data-ok="groq_key"></small></label>
+  <input type="password" id="s_qk" placeholder="gsk_… (optional unless Groq is chosen above)" autocomplete="off">
+  <small>Free at console.groq.com/keys. Also used to transcribe videos that have no captions (Whisper).</small>
+  <div id="s_msg" style="margin-top:14px;font-size:13px;min-height:18px"></div>
+  <div class="act"><small id="s_ver" style="flex:1;align-self:center"></small>
+    <button type="button" id="s_cancel" data-i18n>Close</button><button class="primary" id="s_save" data-i18n>Save</button></div>
+</form></div>
 
-    <label class="field"><span data-i18n="set.provider">AI service</span>
-      <select name="AI_PROVIDER">
-        <option value="auto" data-i18n="set.auto">Automatic (Gemini → Groq → Claude → Ollama)</option>
-        <option value="gemini">Gemini (free)</option>
-        <option value="groq">Groq (free)</option>
-        <option value="ollama">Ollama (local)</option>
-        <option value="claude">Claude (paid)</option>
-      </select>
-    </label>
+<script>
+const $ = s => document.querySelector(s);
+// ---- English / हिंदी interface. Keys are the English text; anything missing stays in English.
+let UI = document.documentElement.dataset.ui === "hi" ? "hi" : "en";
+const HI = {
+  "Focused learning, from curiosity to mastery.": "केंद्रित अध्ययन, जिज्ञासा से महारत तक।",
+  "Recent": "हाल के", "Previously searched": "पहले खोजे गए", "Settings": "सेटिंग्स", "Home": "होम",
+  "Filter your saved notes…": "अपने सहेजे नोट्स में खोजें…",
+  'What would you like to <span>learn</span> today?': 'आज आप क्या <span>सीखना</span> चाहेंगे?',
+  "Video lesson": "वीडियो पाठ", "Explain a term": "शब्द समझें", "Language of the notes": "नोट्स की भाषा",
+  "English": "अंग्रेज़ी", "Hindi": "हिंदी", "Hinglish": "हिंग्लिश",
+  'Press <kbd>Enter</kbd> to search · notes in English, Hindi or Hinglish': 'खोजने के लिए <kbd>Enter</kbd> दबाएँ · नोट्स अंग्रेज़ी, हिंदी या हिंग्लिश में',
+  "What do you want to learn? e.g. backpropagation intuition": "आप क्या सीखना चाहते हैं? जैसे: backpropagation intuition",
+  "Find & summarise": "खोजें और सारांश बनाएँ",
+  "Which term or concept? e.g. minterm, entropy, TCP handshake": "कौन-सा शब्द या अवधारणा? जैसे: minterm, entropy, TCP handshake",
+  "Explain": "समझाएँ",
+  "1 · Search YouTube": "1 · YouTube पर खोज", "2 · Pick best video": "2 · सबसे अच्छा वीडियो चुनना",
+  "3 · Get transcript": "3 · ट्रांसक्रिप्ट लाना", "4 · Write notes": "4 · नोट्स लिखना",
+  "Cancel": "रद्द करें", "Try again": "फिर से प्रयास करें", "Starting…": "शुरू हो रहा है…",
+  "Summary": "सारांश", "Transcript": "ट्रांसक्रिप्ट", "Roadmap": "रोडमैप", "Wide video": "चौड़ा वीडियो",
+  "Show notes": "नोट्स दिखाएँ", "Copy notes": "नोट्स कॉपी करें", "Show the notes again": "नोट्स फिर से दिखाएँ",
+  "Hide the notes panel and make the video wider": "नोट्स छिपाएँ और वीडियो चौड़ा करें",
+  "Copied with formatting ✓": "फ़ॉर्मेटिंग सहित कॉपी हुआ ✓", "Copied as text ✓": "टेक्स्ट के रूप में कॉपी हुआ ✓",
+  "Study, not scroll.": "पढ़ाई करें, स्क्रॉल नहीं।",
+  "Type a topic. You'll get the single best video to watch, and notes you can read instead.": "कोई विषय लिखें। आपको देखने के लिए सबसे अच्छा एक वीडियो मिलेगा, और पढ़ने के लिए नोट्स।",
+  "One best video": "एक सबसे अच्छा वीडियो", "Notes to read": "पढ़ने के लिए नोट्स", "No feed, no Shorts, no autoplay": "न फ़ीड, न Shorts, न ऑटोप्ले",
+  "Your books": "आपकी पुस्तकें",
+  "Open a book, then search. Everything you find is kept inside it.": "कोई पुस्तक खोलें, फिर खोजें। जो भी मिलेगा, उसी में सहेजा जाएगा।",
+  "Create a book for each subject to keep your notes organised.": "नोट्स व्यवस्थित रखने के लिए हर विषय की एक पुस्तक बनाएँ।",
+  "New book": "नई पुस्तक", "One book per subject": "हर विषय के लिए एक पुस्तक", "Open →": "खोलें →",
+  "Last used {t}": "अंतिम उपयोग: {t}", "Empty": "खाली", "Unsorted": "बिना पुस्तक", "Not in any book yet": "अभी किसी पुस्तक में नहीं",
+  "Open {t}": "{t} खोलें", "Items not in any book": "जो किसी पुस्तक में नहीं हैं", "Books": "पुस्तकें",
+  "Open book: {t}. New searches are saved here.": "खुली पुस्तक: {t}। नई खोजें इसी में सहेजी जाएँगी।",
+  "No book open. New searches go to Unsorted. Click to choose a book.": "कोई पुस्तक नहीं खुली। नई खोजें “बिना पुस्तक” में जाएँगी। पुस्तक चुनने के लिए क्लिक करें।",
+  "Download book": "पुस्तक डाउनलोड करें", "Download {t} as a book (PDF)": "{t} को पुस्तक (PDF) के रूप में डाउनलोड करें",
+  "Building the book “{t}” with all its notes. This takes a few seconds…": "“{t}” पुस्तक सभी नोट्स के साथ बन रही है। इसमें कुछ सेकंड लगेंगे…",
+  "Book ready: {n} pages. Saved to {p} and opened.": "पुस्तक तैयार: {n} पृष्ठ। {p} में सहेजी गई और खोल दी गई।",
+  "Could not make the book: ": "पुस्तक नहीं बन सकी: ",
+  "‹ Books": "‹ पुस्तकें", "Rename": "नाम बदलें", "Delete book": "पुस्तक हटाएँ", "Move all {n} to a book…": "सभी {n} को पुस्तक में ले जाएँ…",
+  "Video notes": "वीडियो नोट्स", "Explanations": "व्याख्याएँ",
+  "Search your video notes…": "अपने वीडियो नोट्स खोजें…", "Search your explanations…": "अपनी व्याख्याएँ खोजें…",
+  "Search your library": "अपनी लाइब्रेरी खोजें", "Page {p} of {n}": "पृष्ठ {p} / {n}",
+  "Nothing matches “{q}”.": "“{q}” से कुछ मेल नहीं खाता।", "Nothing unsorted here.": "यहाँ बिना पुस्तक का कुछ नहीं है।",
+  "No video notes in this book yet. Type a topic above and press Find &amp; summarise: it will be saved here.": "इस पुस्तक में अभी कोई वीडियो नोट नहीं है। ऊपर कोई विषय लिखें और “खोजें और सारांश बनाएँ” दबाएँ: वह यहीं सहेजा जाएगा।",
+  "No explanations in this book yet. Switch to “Explain a term” above, or select a word in any notes.": "इस पुस्तक में अभी कोई व्याख्या नहीं है। ऊपर “शब्द समझें” चुनें, या किसी भी नोट्स में कोई शब्द चुनें।",
+  "Move to another book": "दूसरी पुस्तक में ले जाएँ", "Remove from history": "इतिहास से हटाएँ",
+  "Explained": "समझाया गया", "No match.": "कुछ नहीं मिला।", "Nothing yet. Your searches will appear here.": "अभी कुछ नहीं। आपकी खोजें यहाँ दिखेंगी।",
+  "just now": "अभी-अभी", "{n} min ago": "{n} मिनट पहले", "{n} h ago": "{n} घंटे पहले", "{n} d ago": "{n} दिन पहले",
+  "System (follows Windows)": "सिस्टम (Windows के अनुसार)", "Light": "हल्की", "Dark": "गहरी",
+  "Theme: {n}. Click to change.": "थीम: {n}। बदलने के लिए क्लिक करें।", "Theme: {n}": "थीम: {n}",
+  "QUICK EXPLAIN": "त्वरित व्याख्या", "Find a video lesson on this": "इस पर वीडियो पाठ खोजें", "Copy": "कॉपी करें",
+  "AI-written explanation. Check important facts in your textbook.": "AI द्वारा लिखी व्याख्या। महत्वपूर्ण तथ्य अपनी पाठ्यपुस्तक से जाँच लें।",
+  "Keys are saved only on this computer (in the app's .env file). Leave a key blank to keep the saved one.": "कुंजियाँ केवल इसी कंप्यूटर पर (ऐप की .env फ़ाइल में) सहेजी जाती हैं। सहेजी हुई कुंजी रखने के लिए खाली छोड़ दें।",
+  "Who writes the notes?": "नोट्स कौन लिखेगा?", "AI speed": "AI की गति",
+  "Fast: answers start in seconds (recommended)": "तेज़: उत्तर कुछ ही सेकंड में (अनुशंसित)",
+  "Balanced: a little more reasoning": "संतुलित: थोड़ा अधिक विचार",
+  "Thorough: deepest reasoning, can take a minute or more": "गहन: सबसे गहरा विचार, एक मिनट या अधिक लग सकता है",
+  "Close": "बंद करें", "Save": "सहेजें",
+  "New to API keys?": "API कुंजियाँ पहली बार बना रहे हैं?", "Open the step-by-step setup page": "चरण-दर-चरण सेटअप पेज खोलें",
+  "Setup page opened in your browser.": "सेटअप पेज आपके ब्राउज़र में खुल गया।",
+  "Original": "मूल", "Translate notes to Hindi": "सारांश का हिंदी में अनुवाद करें", "Translate notes to English": "सारांश का अंग्रेज़ी में अनुवाद करें",
+  "Notes written in:": "नोट्स की भाषा:", "Translate to Hindi": "हिंदी में अनुवाद करें", "Translate to English": "अंग्रेज़ी में अनुवाद करें", "Translating…": "अनुवाद हो रहा है…",
+  "Source:": "स्रोत:", "unknown": "अज्ञात", "starting…": "शुरू हो रहा है…", "translating {p}%": "अनुवाद {p}%", "translated": "अनुवाद पूरा",
+  "Hindi (saved)": "हिंदी (सहेजा हुआ)", "English (saved)": "अंग्रेज़ी (सहेजा हुआ)", "Translation failed: ": "अनुवाद नहीं हो सका: ",
+  "Ignore YouTube's captions and transcribe the video again": "YouTube के कैप्शन छोड़कर वीडियो को फिर से ट्रांसक्राइब करें",
+  "Looks wrong? Re-transcribe": "गलत लग रहा है? फिर से ट्रांसक्राइब करें",
+  "This video has no transcript. The notes were made from the video itself.": "इस वीडियो का कोई ट्रांसक्रिप्ट नहीं है। नोट्स सीधे वीडियो से बनाए गए हैं।",
+  "© {y} Centre for Development of Advanced Computing (C-DAC). All rights reserved.": "© {y} प्रगत संगणन विकास केन्द्र (सी-डैक)। सर्वाधिकार सुरक्षित।",
+  "Developed by C-DAC Centre in North East": "सी-डैक पूर्वोत्तर केन्द्र द्वारा विकसित",
+};
+function t(s, vars){ let r = (UI === "hi" && HI[s]) || s; if (vars) for (const k in vars) r = r.split("{" + k + "}").join(vars[k]); return r; }
+const tr = t;   // for code where "t" is already a local name
+const nCount = (n, one, many, hiOne, hiMany) => UI === "hi" ? `${n} ${n === 1 ? hiOne : hiMany}` : `${n} ${n === 1 ? one : many}`;
+let player = null, playerReady = false, pendingId = null, current = null, lastQuery = "";
 
-    <fieldset><legend data-i18n="set.ai">AI keys</legend>
-      <label class="field"><span>Gemini API key</span><input type="password" name="GEMINI_API_KEY"></label>
-      <label class="field"><span>Groq API key</span><input type="password" name="GROQ_API_KEY"></label>
-      <label class="field"><span>Claude (Anthropic) API key</span><input type="password" name="ANTHROPIC_API_KEY"></label>
-      <div class="two">
-        <label class="field"><span>Ollama host</span><input type="text" name="OLLAMA_HOST" placeholder="http://localhost:11434"></label>
-        <label class="field"><span>Ollama model</span><input type="text" name="OLLAMA_MODEL" placeholder="e.g. qwen2.5:7b"></label>
+// ---- YouTube IFrame API (lets timestamps seek the video)
+let currentVideoId = null;
+const lastPos = {id: null, t: 0, playing: false};          // remembered about once a second
+function loadYTApi(){
+  document.querySelectorAll('script[data-ytapi]').forEach(s => s.remove());
+  const tag = document.createElement("script");
+  tag.src = "https://www.youtube.com/iframe_api"; tag.dataset.ytapi = "1";
+  document.head.appendChild(tag);
+}
+// Resolves once the YouTube API is usable; retries the script if it doesn't arrive in time.
+let ytApi = null;
+function ytApiReady(){
+  if (window.YT && YT.Player) return Promise.resolve();
+  if (ytApi) return ytApi;
+  ytApi = new Promise((resolve, reject) => {
+    let tries = 0;
+    window.onYouTubeIframeAPIReady = () => resolve();
+    const attempt = () => {
+      tries++; loadYTApi();
+      setTimeout(() => {
+        if (window.YT && YT.Player) return resolve();
+        if (tries < 3) attempt(); else { ytApi = null; reject(new Error("YouTube player API did not load")); }
+      }, 6000);
+    };
+    attempt();
+  });
+  return ytApi;
+}
+function makePlayer(videoId, start, autoplay){
+  playerReady = false;
+  player = new YT.Player("player", {
+    videoId: videoId || undefined,
+    playerVars: {rel: 0, modestbranding: 1, start: Math.floor(start || 0), autoplay: autoplay ? 1 : 0},
+    events: {onReady: () => {
+      playerReady = true;
+      if (videoId && autoplay) { player.seekTo(start || 0, true); player.playVideo(); }       // was playing: carry on
+      else if (videoId) player.cueVideoById({videoId, startSeconds: start || 0});            // was paused: wait at that second
+    }}
+  });
+}
+ytApiReady().catch(() => {});   // warm the API up while the user types
+
+// Every video gets a fresh player, built only once its panel is visible, and is checked a few
+// seconds later. If it still hasn't loaded, it is rebuilt automatically (what "Refresh" used to fix).
+let vidToken = 0;
+function videoLooksLoaded(id){
+  if (!playerReady || !player || !player.getVideoData) return false;
+  try { const d = player.getVideoData(); return !!(d && d.video_id === id); } catch { return false; }
+}
+function fallbackIframe(id, start){   // plain embed if the YouTube API can't load at all (timestamps won't jump)
+  $(".player").innerHTML = `<iframe src="https://www.youtube.com/embed/${encodeURIComponent(id)}?rel=0&modestbranding=1&start=${Math.floor(start || 0)}"
+    allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="Video"></iframe>`;
+}
+function mountPlayer(id, start, autoplay, attempt = 0){
+  const my = ++vidToken;
+  try { player && player.destroy && player.destroy(); } catch {}
+  player = null; playerReady = false; pendingId = null;
+  $(".player").innerHTML = '<div id="player"></div>';
+  requestAnimationFrame(() => setTimeout(async () => {      // let the now-visible panel get its size first
+    if (my !== vidToken) return;
+    try { await ytApiReady(); }
+    catch { if (my === vidToken) { fallbackIframe(id, start); setStatus("Showing a basic player: timestamp jumps need the full YouTube player.", true); } return; }
+    if (my !== vidToken || !document.getElementById("player")) return;
+    try { makePlayer(id, start, autoplay); } catch { if (attempt < 2) return mountPlayer(id, start, autoplay, attempt + 1); }
+    setTimeout(() => {                                        // watchdog
+      if (my !== vidToken || videoLooksLoaded(id)) return;
+      const t = lastPos.id === id && lastPos.t ? lastPos.t : start;
+      if (attempt < 2) mountPlayer(id, t, autoplay, attempt + 1);
+      else setStatus("The video is slow to load. Press ⟳ Refresh video (or R) to try again.", true);
+    }, 7000);
+  }, 60));
+}
+function loadVideo(id){
+  currentVideoId = id; lastPos.id = id; lastPos.t = 0; lastPos.playing = false;
+  mountPlayer(id, 0, false);
+}
+function seek(sec){
+  if (!playerReady) return;
+  player.seekTo(sec, true); player.playVideo();
+  $(".player").scrollIntoView({behavior:"smooth", block:"nearest"});
+}
+// Refresh: rebuild the player and continue from the same second (and keep playing if it was)
+function refreshVideo(){
+  const id = currentVideoId || (current && current.video && current.video.id);
+  if (!id) return;
+  let t = lastPos.id === id ? lastPos.t : 0, playing = lastPos.id === id && lastPos.playing;
+  try {
+    if (playerReady && player.getCurrentTime) {
+      const ct = player.getCurrentTime(), st = player.getPlayerState();
+      if (ct > 0) t = ct;
+      playing = st === 1 || st === 3 || playing && st !== 2;
+    }
+  } catch {}
+  const btn = $("#refreshVid"); if (btn) { btn.disabled = true; setTimeout(() => btn.disabled = false, 1500); }
+  setStatus(`Video refreshed. Resuming at ${fmtTime(t)}.`);
+  mountPlayer(id, t, playing);
+}
+const fmtTime = s => { s = Math.floor(s || 0); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = String(s % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`; };
+// remember where the video is, so a refresh (even of a frozen player) can resume there
+setInterval(() => {
+  if (!playerReady || !player || !player.getCurrentTime || !currentVideoId) return;
+  try {
+    const st = player.getPlayerState(), t = player.getCurrentTime();
+    if (t > 0) { lastPos.id = currentVideoId; lastPos.t = t; }
+    if (st === 1) lastPos.playing = true; else if (st === 2 || st === 0) lastPos.playing = false;
+  } catch {}
+}, 1000);
+
+// ---- helpers
+const toSec = t => t.split(":").map(Number).reduce((a, b) => a * 60 + b, 0);
+const linkTimestamps = s => s.replace(/\[((?:\d{1,2}:)?\d{1,2}:\d{2})\]/g,
+  (_, t) => `<a class="ts" data-t="${toSec(t)}">${t}</a>`);
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function setStatus(msg, err){ $("#status").textContent = msg || ""; $("#status").className = err ? "err" : ""; }
+function busy(on){ $("#go").disabled = on; }
+
+document.addEventListener("click", e => {
+  const a = e.target.closest("a.ts"); if (a) { e.preventDefault(); seek(+a.dataset.t); return; }
+  if (e.target.closest("a, button, input, select, .katex")) return;
+  if (String(window.getSelection() || "").trim()) return;          // user is selecting text to copy
+  // a transcript line: jump to its time
+  const line = e.target.closest("#tr .tline");
+  if (line) { const t = line.querySelector("a.ts"); if (t) seek(+t.dataset.t); return; }
+  // a notes section (heading, bullet, paragraph, table row) that carries a timestamp
+  const blk = e.target.closest("#sum li, #sum h2, #sum h3, #sum h4, #sum p, #sum tr");
+  if (blk) { const t = blk.querySelector("a.ts"); if (t) { seek(+t.dataset.t); flash(blk); } }
+});
+function flash(el){ el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); }
+
+// ---- follow along: highlight the transcript line that is playing now
+let userScrolledAt = 0;
+["wheel", "touchmove", "keydown"].forEach(ev => $("#tr").addEventListener(ev, () => userScrolledAt = Date.now(), {passive: true}));
+let lastNow = null;
+setInterval(() => {
+  if (!playerReady || !player.getCurrentTime || !current) return;
+  let st; try { st = player.getPlayerState(); } catch { return; }
+  if (st !== 1 && st !== 2) return;                                  // playing or paused only
+  const t = player.getCurrentTime();
+  const lines = $("#tr").querySelectorAll(".tline");
+  let now = null;
+  for (const l of lines) { const a = l.querySelector("a.ts"); if (a && +a.dataset.t <= t + 0.5) now = l; else if (a) break; }
+  if (now === lastNow) return;
+  if (lastNow) lastNow.classList.remove("now");
+  lastNow = now;
+  if (!now) return;
+  now.classList.add("now");
+  const pane = $("#tr"), visible = !pane.classList.contains("hidden") && !$("#main").classList.contains("wide");
+  if (visible && Date.now() - userScrolledAt > 5000) {               // don't fight the reader
+    const r = now.getBoundingClientRect(), pr = pane.getBoundingClientRect();
+    if (r.top < pr.top + 50 || r.bottom > pr.bottom - 20) pane.scrollTo({top: now.offsetTop - pane.clientHeight / 3, behavior: "smooth"});
+  }
+}, 700);
+document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
+  document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x === t));
+  ["sum", "tr", "rm"].forEach(id => $("#" + id).classList.toggle("hidden", t.dataset.p !== id));
+  if (t.dataset.p === "rm") renderRoadmapPane();
+});
+function setWide(on){
+  $("#main").classList.toggle("wide", on);
+  $("#wideBtn").textContent = on ? "⇤ " + t("Show notes") : "⇥ " + t("Wide video");
+  try { localStorage.setItem("st-wide", on ? "1" : "0"); } catch {}
+}
+$("#wideBtn").onclick = () => setWide(true);
+$("#showNotes").onclick = () => setWide(false);
+document.addEventListener("keydown", e => {   // W toggles, when not typing
+  if (e.key.toLowerCase() === "r" && !e.ctrlKey && !e.altKey && !e.metaKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)
+      && !$("#main").classList.contains("hidden")) { refreshVideo(); return; }
+  if (e.key.toLowerCase() === "w" && !e.ctrlKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)
+      && !$("#main").classList.contains("hidden")) setWide(!$("#main").classList.contains("wide"));
+});
+try { if (localStorage.getItem("st-wide") === "1") setWide(true); } catch {}
+
+
+// ---- rendering pieces (each can arrive at a different moment)
+let notesMd = "", renderTimer = null, run = null;
+
+function showVideo(v, alts){
+  current = {video: v, alts: alts || [], summary_md: "", transcript: [], transcript_lang: "", roadmap: null, rmProgress: {},
+             notes_lang: $("#lang").value, sumView: "orig", sum_tr: {}};
+  $("#rm").innerHTML = "";
+  notesMd = "";
+  $("#empty").classList.add("hidden");
+  $("#main").classList.remove("hidden");
+  loadVideo(v.id);
+  $("#meta").innerHTML = `<h2>${esc(v.title)}</h2>
+    <small>${esc(v.channel)} · ${v.duration} · ${(v.views||0).toLocaleString()} views · ${v.published || ""}
+    · <a href="https://www.youtube.com/watch?v=${v.id}" target="_blank" rel="noopener">Open on YouTube</a>
+    · <button type="button" id="refreshVid" class="linkbtn" title="Reload the video and continue from the same moment (R)">⟳ Refresh video</button>
+    <span id="trlang"></span></small>`;
+  $("#sum").innerHTML = `<div class="skel"><p>You can start watching now. Notes will appear here as they are written…</p>
+    <i style="width:92%"></i><i style="width:80%"></i><i style="width:86%"></i><i style="width:60%"></i></div>`;
+  $("#tr").innerHTML = `<div class="skel"><p>Fetching the transcript…</p><i style="width:90%"></i><i style="width:75%"></i></div>`;
+  $("#trn").classList.add("hidden");
+  if (alts) renderAlts(alts);
+}
+const isEnglish = lang => /^(en|english)\b/i.test((lang || "").trim());
+const isHindi = lang => /^(hi|hindi)\b/i.test((lang || "").trim());
+// The transcript is offered in the interface language: English app -> translate to English,
+// Hindi app -> translate to Hindi. Nothing is offered when it is already in that language.
+const trTarget = () => UI === "hi" ? "hi" : "en";
+const trField = tv => tv === "hi" ? "transcript_hi" : "transcript_en";
+function showTranscript(blocks, lang, english, hindi){
+  current.transcript = blocks; current.transcript_lang = lang;
+  current.transcript_en = english || current.transcript_en || null;
+  current.transcript_hi = hindi || current.transcript_hi || null;
+  current.trView = current.trView || (current[trField(trTarget())] ? trTarget() : "orig");   // translated before? open it translated
+  $("#trlang").textContent = (UI === "hi" ? " · ट्रांसक्रिप्ट: " : " · transcript: ") + lang;
+  if (blocks.length) { $("#trn").textContent = blocks.length; $("#trn").classList.remove("hidden"); }
+  renderTranscript();
+}
+function renderTranscript(status){
+  const c = current, tg = trTarget(), tgName = tg === "hi" ? "हिंदी" : "English";
+  if (c.trView !== "orig" && !c[trField(c.trView)]) c.trView = "orig";
+  if (c.trView !== "orig" && c.trView !== tg) c.trView = c[trField(tg)] ? tg : "orig";   // interface language changed
+  const lines = c.trView === "orig" ? c.transcript : c[trField(c.trView)];
+  const foreign = c.transcript.length && !(tg === "hi" ? isHindi(c.transcript_lang) : isEnglish(c.transcript_lang));
+  let tools = "";
+  if (foreign && c[trField(tg)]) {
+    tools = `<span class="seg"><button type="button" data-tv="orig" class="${c.trView === "orig" ? "on" : ""}">${t("Original")}</button><button type="button" data-tv="${tg}" class="${c.trView === tg ? "on" : ""}">${tgName}</button></span>`;
+  } else if (foreign) {
+    tools = `<button type="button" id="trBtn" class="primary" ${c.translating ? "disabled" : ""}>${c.translating ? t("Translating…") : t(tg === "hi" ? "Translate to Hindi" : "Translate to English")}</button>`;
+  }
+  const bar = `<div class="trbar"><span>${t("Source:")} ${esc(c.transcript_lang || t("unknown"))}${status ? ` · <b>${esc(status)}</b>` : ""}</span>
+    <span class="trtools">${tools}
+    <button type="button" id="redoTr" title="${t("Ignore YouTube's captions and transcribe the video again")}">${t("Looks wrong? Re-transcribe")}</button></span></div>`;
+  const keepScroll = $("#tr").scrollTop;
+  $("#tr").innerHTML = bar + (lines.length
+    ? lines.map(renderLine).join("")
+    : `<p class="empty">${t("This video has no transcript. The notes were made from the video itself.")}</p>`);
+  $("#tr").scrollTop = keepScroll;
+  $("#redoTr").onclick = redoTranscript;
+  if ($("#trBtn")) $("#trBtn").onclick = translateTranscript;
+  $("#tr").querySelectorAll("[data-tv]").forEach(btn => btn.onclick = () => { current.trView = btn.dataset.tv; renderTranscript(); });
+}
+
+// read any of the engine's line-by-line event streams
+async function readEvents(url, body, onEvent, signal){
+  const r = await fetch(url, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body), signal});
+  if (!r.ok || !r.body) { const d = await r.json().catch(() => ({})); throw new Error(d.error || ("HTTP " + r.status)); }
+  const reader = r.body.getReader(), dec = new TextDecoder(); let buf = "";
+  while (true) {
+    const {value, done} = await reader.read(); if (done) break;
+    buf += dec.decode(value, {stream: true}); let nl;
+    while ((nl = buf.indexOf("\n")) >= 0) { const line = buf.slice(0, nl).trim(); buf = buf.slice(nl + 1); if (line) onEvent(JSON.parse(line)); }
+  }
+}
+async function translateTranscript(){
+  const c = current; if (!c || c.translating) return;
+  const tg = trTarget(), field = trField(tg);
+  c.translating = true; renderTranscript(t("starting…"));
+  try {
+    await readEvents("/api/translate", {blocks: c.transcript, lang: c.transcript_lang, key: c.key || "", target: tg}, e => {
+      if (current !== c) return;                       // user moved to another video
+      if (e.type === "progress") {
+        if (e.partial) { c[field] = e.partial.concat(c.transcript.slice(e.partial.length)); c.trView = tg; }
+        renderTranscript(t("translating {p}%", {p: e.pct}));
+      } else if (e.type === "done") {
+        c[field] = e.blocks; c.trView = tg; c.translating = false;
+        renderTranscript(e.cached ? t(tg === "hi" ? "Hindi (saved)" : "English (saved)") : t("translated"));
+      } else if (e.type === "error") {
+        c.translating = false; if (!e.partial) c[field] = null;
+        renderTranscript(); setStatus(e.msg, true);
+      }
+    });
+  } catch (err) { c.translating = false; renderTranscript(); setStatus(t("Translation failed: ") + err.message, true); }
+  finally { if (c.translating) { c.translating = false; renderTranscript(); } }
+}
+// Markdown + LaTeX: maths is lifted out before Markdown runs (so _ and \\ survive),
+// then rendered with KaTeX and put back.
+function stashMath(text, math, allowDisplay){
+  const stash = (tex, display) => { math.push({tex, display}); return `@@M${math.length - 1}@@`; };
+  return text.replace(/\$\$([\s\S]+?)\$\$/g, (_, t) => stash(t, allowDisplay))
+             .replace(/\\\[([\s\S]+?)\\\]/g, (_, t) => stash(t, allowDisplay))
+             .replace(/\\\(([\s\S]+?)\\\)/g, (_, t) => stash(t, false))
+             .replace(/(^|[^\\$\w])\$(?!\s)([^$\n]+?)(?<!\s)\$(?![\d$])/g, (_, pre, t) => pre + stash(t, false));
+}
+function unstashMath(html, math){
+  return html.replace(/@@M(\d+)@@/g, (_, i) => {
+    const {tex, display} = math[+i];
+    if (!window.katex) return esc(display ? `$$${tex}$$` : `$${tex}$`);
+    try { return katex.renderToString(tex, {displayMode: display, throwOnError: false, strict: "ignore"}); }
+    catch { return esc(tex); }
+  });
+}
+// Notes: Markdown + LaTeX
+function renderRich(md){
+  const math = [];
+  return unstashMath(DOMPurify.sanitize(marked.parse(linkTimestamps(stashMath(md, math, true)))), math);
+}
+// Transcript line: "[mm:ss] text" -> clickable time + text with inline maths
+function renderLine(line){
+  const math = [];
+  const m = line.match(/^\s*\[((?:\d{1,2}:)?\d{1,2}:\d{2})\]\s*([\s\S]*)$/);
+  const ts = m ? m[1] : "", body = m ? m[2] : line;
+  const html = unstashMath(esc(stashMath(body, math, false)), math);
+  return `<p class="tline">${ts ? `<a class="ts" data-t="${toSec(ts)}">${ts}</a>` : `<span></span>`}<span class="tx">${html}</span></p>`;
+}
+// The summary can be shown in the interface language: English app -> English, Hindi app -> Hindi.
+const sumKey = tg => tg === "hi" ? "Hindi" : "English";
+function notesBar(status){
+  const c = current; if (!c || !c.summary_md) return "";
+  const tg = trTarget(), lang = c.notes_lang || "English";
+  if (tg === "hi" ? isHindi(lang) : isEnglish(lang)) return "";          // already in the app's language
+  const have = c.sum_tr[sumKey(tg)], tgName = tg === "hi" ? "हिंदी" : "English";
+  const tools = have && !c.sumTranslating
+    ? `<span class="seg"><button type="button" data-sv="orig" class="${c.sumView === "orig" ? "on" : ""}">${t("Original")}</button><button type="button" data-sv="${tg}" class="${c.sumView === tg ? "on" : ""}">${tgName}</button></span>`
+    : `<button type="button" id="sumTrBtn" class="primary" ${c.sumTranslating ? "disabled" : ""}>${c.sumTranslating ? t("Translating…") : t(tg === "hi" ? "Translate notes to Hindi" : "Translate notes to English")}</button>`;
+  return `<div class="trbar sumbar"><span>${t("Notes written in:")} ${esc(t(lang))}${status ? ` · <b>${esc(status)}</b>` : ""}</span><span class="trtools">${tools}</span></div>`;
+}
+function shownNotes(){
+  const c = current; if (!c) return notesMd;
+  const tg = trTarget();
+  if (c.sumView !== "orig" && (c.sumView !== tg || !c.sum_tr[sumKey(tg)])) c.sumView = "orig";   // app language changed
+  return c.sumView === "orig" ? notesMd : c.sum_tr[sumKey(c.sumView)];
+}
+function paintNotes(final, status){
+  renderTimer = null;
+  const pane = $("#sum"), atBottom = pane.scrollHeight - pane.scrollTop - pane.clientHeight < 60;
+  pane.innerHTML = (final ? notesBar(status) : "") + renderRich(final ? shownNotes() : notesMd) + (final ? "" : `<span class="caret"></span>`);
+  if (!final && atBottom) pane.scrollTop = pane.scrollHeight;   // follow along unless the user scrolled up
+  if (final) {
+    if ($("#sumTrBtn")) $("#sumTrBtn").onclick = translateNotes;
+    pane.querySelectorAll("[data-sv]").forEach(b => b.onclick = () => { current.sumView = b.dataset.sv; paintNotes(true); });
+  }
+}
+async function translateNotes(){
+  const c = current; if (!c || c.sumTranslating || !c.summary_md) return;
+  const tg = trTarget(), k = sumKey(tg);
+  c.sumTranslating = true; paintNotes(true, t("starting…"));
+  try {
+    await readEvents("/api/translate_notes", {md: c.summary_md, target: tg, key: c.key || ""}, e => {
+      if (current !== c) return;
+      if (e.type === "progress") {
+        if (e.partial) { c.sum_tr[k] = e.partial; c.sumView = tg; }
+        paintNotes(true, t("translating {p}%", {p: e.pct}));
+      } else if (e.type === "done") {
+        c.sum_tr[k] = e.md; c.sumView = tg; c.sumTranslating = false;
+        paintNotes(true, e.cached ? t(tg === "hi" ? "Hindi (saved)" : "English (saved)") : t("translated"));
+      } else if (e.type === "error") {
+        c.sumTranslating = false; delete c.sum_tr[k]; c.sumView = "orig";
+        paintNotes(true); setStatus(e.msg, true);
+      }
+    });
+  } catch (err) { c.sumTranslating = false; delete c.sum_tr[k]; c.sumView = "orig"; paintNotes(true); setStatus(t("Translation failed: ") + err.message, true); }
+  finally { if (c.sumTranslating) { c.sumTranslating = false; paintNotes(true); } }
+}
+function addNotes(delta){
+  if (!notesMd) $("#sum").scrollTop = 0;
+  notesMd += delta; current.summary_md = notesMd;
+  if (!renderTimer) renderTimer = setTimeout(() => paintNotes(false), 120);
+}
+function renderAlts(list){
+  $("#alts").innerHTML = list.length ? `<h3>Other good options</h3>` + list.map((a, i) => `
+    <div class="alt" data-i="${i}"><img src="${a.thumb}" alt="">
+      <div><b>${esc(a.title)}</b>${esc(a.channel)} · ${a.duration}</div></div>`).join("") : "";
+  $("#alts").querySelectorAll(".alt").forEach(el => el.onclick = () => pickAlt(list[+el.dataset.i], list));
+}
+
+// ---- progress panel
+const STEPS = ["search", "pick", "transcript", "notes"];
+let tStart = 0, tick = null;
+let lastRun = null;
+function progStart(firstStep){
+  $("#prog").classList.remove("hidden"); setStatus(""); $("#retry").classList.add("hidden");
+  $("#bar").className = "bar busy"; $("#bar i").style.width = "3%";
+  $("#pmsg").textContent = "Starting…";
+  document.querySelectorAll(".step").forEach(s => s.className = "step");
+  progStep(firstStep);
+  tStart = Date.now(); clearInterval(tick);
+  tick = setInterval(() => $("#elapsed").textContent = Math.round((Date.now() - tStart) / 1000) + "s", 500);
+  $("#cancel").classList.remove("hidden");
+}
+function progStep(step){
+  const i = STEPS.indexOf(step); if (i < 0) return;
+  document.querySelectorAll(".step").forEach(s => {
+    const j = STEPS.indexOf(s.dataset.s);
+    s.className = "step" + (j < i ? " done" : j === i ? " on" : "");
+  });
+}
+function progPct(p){ if (p != null) $("#bar i").style.width = Math.max(3, Math.min(100, p)) + "%"; }
+function progEnd(kind, msg, canRetry){
+  if (kind !== "ok" && canRetry !== false && lastRun) $("#retry").classList.remove("hidden");
+  clearInterval(tick);
+  const secs = Math.round((Date.now() - tStart) / 1000);
+  $("#bar").className = "bar " + kind; $("#cancel").classList.add("hidden");
+  if (kind === "ok") {
+    progPct(100); document.querySelectorAll(".step").forEach(s => s.className = "step done");
+    $("#pmsg").innerHTML = `<b>Done in ${secs}s.</b> Click any timestamp to jump the video there.`;
+    setTimeout(() => { if (!run) $("#prog").classList.add("hidden"); }, 4000);
+  } else {
+    $("#pmsg").innerHTML = `<b style="color:#dc2626">${esc(msg)}</b>`;
+  }
+}
+
+// ---- reading the live event stream from the engine
+async function streamRun(url, body){
+  lastRun = {url, body};
+  if (run) run.abort();
+  const ctrl = new AbortController(); run = ctrl;
+  busy(true);
+  let finished = false;
+  try {
+    const r = await fetch(url, {method:"POST", headers:{"Content-Type":"application/json"},
+                                body: JSON.stringify(body), signal: ctrl.signal});
+    if (!r.ok || !r.body) { const d = await r.json().catch(() => ({})); throw new Error(d.error || ("HTTP " + r.status)); }
+    const reader = r.body.getReader(), dec = new TextDecoder();
+    let buf = "";
+    while (true) {
+      const {value, done} = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, {stream: true});
+      let nl;
+      while ((nl = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, nl).trim(); buf = buf.slice(nl + 1);
+        if (!line) continue;
+        const e = JSON.parse(line);
+        if (e.type === "stage") { progStep(e.step); progPct(e.pct); $("#pmsg").textContent = e.msg; }
+        else if (e.type === "video") { showVideo(e.video, e.alternatives); progStep("transcript"); progPct(25);
+          $("#pmsg").innerHTML = `Best match: <b>${esc(e.video.title)}</b>`; }
+        else if (e.type === "transcript") { showTranscript(e.blocks, e.lang); }
+        else if (e.type === "notes") { addNotes(e.delta); progPct(e.pct); }
+        else if (e.type === "skip") { $("#pmsg").textContent = e.msg; }
+        else if (e.type === "done") {
+          finished = true;
+          current.key = e.result.key || current.key;
+          if (e.result.roadmap) { current.roadmap = e.result.roadmap; current.rmProgress = e.result.roadmap_progress || {}; }
+          if (!notesMd) { notesMd = e.result.summary_md; showTranscript(e.result.transcript, e.result.transcript_lang, e.result.transcript_en, e.result.transcript_hi); }
+          else if (e.result.transcript_en || e.result.transcript_hi) { current.transcript_en = e.result.transcript_en || current.transcript_en; current.transcript_hi = e.result.transcript_hi || current.transcript_hi; renderTranscript(); }
+          current.summary_md = notesMd; clearTimeout(renderTimer); paintNotes(true);
+          progEnd("ok"); loadHistory();
+          if (!$("#rm").classList.contains("hidden")) renderRoadmapPane();
+        }
+        else if (e.type === "error") { finished = true; progEnd("err", e.msg, e.retry !== false);
+          if (notesMd) paintNotes(true); }
+      }
+    }
+    if (!finished) progEnd("err", "The engine stopped unexpectedly. Please try again.");
+  } catch (err) {
+    if (err.name === "AbortError") { progEnd("err", "Cancelled."); if (notesMd) paintNotes(true); }
+    else progEnd("err", err.message);
+  } finally {
+    if (run === ctrl) run = null;
+    busy(false);
+  }
+}
+$("#cancel").onclick = () => run && run.abort();
+document.addEventListener("click", e => { if (e.target.closest("#refreshVid")) refreshVideo(); });
+$("#retry").onclick = () => {
+  if (!lastRun || run) return;
+  progStart(lastRun.url.endsWith("video") ? "transcript" : "search");
+  streamRun(lastRun.url, lastRun.body);
+};
+
+function redoTranscript(){
+  if (run || !current) return;
+  progStart("transcript");
+  $("#pmsg").textContent = "Re-transcribing this video…";
+  document.querySelector('.tab[data-p="sum"]').click();
+  streamRun("/api/video", {video: current.video, alternatives: current.alts || [], query: lastQuery,
+                           lang: $("#lang").value, redo: true, book: bookParam()});
+}
+
+function pickAlt(video, list){
+  const alts = [current.video, ...list.filter(x => x.id !== video.id)].slice(0, 5);
+  progStart("transcript");
+  streamRun("/api/video", {video, alternatives: alts, query: lastQuery, lang: $("#lang").value, book: bookParam()});
+}
+
+// ---- recent (saved notes, served from the local cache)
+let history = [];
+const ago = t => { const s = Date.now() / 1000 - t;
+  if (s < 60) return tr("just now"); if (s < 3600) return tr("{n} min ago", {n: Math.round(s / 60)});
+  if (s < 86400) return tr("{n} h ago", {n: Math.round(s / 3600)}); if (s < 86400 * 30) return tr("{n} d ago", {n: Math.round(s / 86400)});
+  return new Date(t * 1000).toLocaleDateString(UI === "hi" ? "hi-IN" : undefined); };
+const thumbOf = h => h.thumb || (h.video_id ? `https://i.ytimg.com/vi/${h.video_id}/mqdefault.jpg` : "");
+async function loadHistory(){
+  try { history = await (await fetch("/api/history")).json(); } catch { history = []; }
+  renderHomeRecent(); renderRecentList();
+}
+// ---- books: a shelf of titled books; each holds its own video notes and explanations
+let books = [];
+const BOOK_COLORS = ["#F7931E", "#5B8DEF", "#34A37A", "#D95F8C", "#9B7BE0", "#D9A441", "#3FB1C4", "#E06B4F"];
+const BOOK_SVG = `<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"></path><path d="M4 21a2 2 0 0 0 2 2h13v-4"></path></svg>`;
+const MOVE_SVG = `<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><path d="M10 13h5M13 10.5l2.5 2.5-2.5 2.5"></path></svg>`;
+const DL_SVG = `<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"></path><path d="M7 10l5 5 5-5"></path><path d="M5 21h14"></path></svg>`;
+const bookColor = id => { const i = books.findIndex(b => b.id === id); return BOOK_COLORS[(i < 0 ? 0 : i) % BOOK_COLORS.length]; };
+const bookOf = id => books.find(b => b.id === id);
+const inBook = (h, id) => id === "" ? !(h.books || []).length : (h.books || []).includes(id);
+const bookParam = () => lib.book || "";
+async function loadBooks(){ try { books = await (await fetch("/api/books")).json(); } catch { books = []; } if (lib.book && !bookOf(lib.book)) lib.book = null; }
+function updateBookChip(){
+  const b = lib.book ? bookOf(lib.book) : null, chip = $("#bookChip");
+  chip.innerHTML = BOOK_SVG + `<span>${b ? esc(b.title) : lib.book === "" ? t("Unsorted") : t("Books")}</span>`;
+  chip.classList.toggle("in", !!b);
+  chip.title = b ? t("Open book: {t}. New searches are saved here.", {t: b.title}) : t("No book open. New searches go to Unsorted. Click to choose a book.");
+}
+function openBook(id){ lib.book = id; lib.q = ""; lib.page.video = lib.page.explain = 0; if ($("#libSearch")) $("#libSearch").value = ""; renderHomeRecent(); }
+const dlBtn = (id, title) => `<button type="button" class="bk-dl${bookBuilding.has(id) ? " busy" : ""}" data-dl="${id}" title="${esc(t("Download {t} as a book (PDF)", {t: title}))}" aria-label="${esc(t("Download {t} as a book (PDF)", {t: title}))}">${DL_SVG}</button>`;
+const bookBuilding = new Set();
+let toastTimer = 0;
+function toast(msg, err, ms){
+  let el = $("#toast"); if (!el) { el = document.createElement("div"); el.id = "toast"; el.setAttribute("role", "status"); document.body.appendChild(el); }
+  el.textContent = msg; el.className = err ? "err" : ""; el.hidden = false;
+  clearTimeout(toastTimer); if (ms !== 0) toastTimer = setTimeout(() => { el.hidden = true; }, ms || 7000);
+}
+// Download a book: the server compiles every note and explanation in it into a fresh PDF each time.
+async function downloadBook(id){
+  if (bookBuilding.has(id)) return;
+  const title = id === "unsorted" ? t("Unsorted") : (bookOf(id) || {}).title || "";
+  bookBuilding.add(id); refreshDlButtons();
+  toast(t("Building the book “{t}” with all its notes. This takes a few seconds…", {t: title}), false, 0);
+  try {
+    const r = await fetch(`/api/books/${id}/download`, {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"});
+    const j = await r.json();
+    if (!r.ok || !j.ok) throw new Error(j.error || r.statusText);
+    toast(t("Book ready: {n} pages. Saved to {p} and opened.", {n: j.pages || "?", p: j.path}), false, 10000);
+  } catch (e) { toast(t("Could not make the book: ") + e.message, true, 10000); }
+  finally { bookBuilding.delete(id); refreshDlButtons(); }
+}
+function refreshDlButtons(){ document.querySelectorAll("[data-dl]").forEach(b => { const on = bookBuilding.has(b.dataset.dl); b.classList.toggle("busy", on); b.disabled = on; }); }
+function renderShelf(){
+  const loose = history.filter(h => inBook(h, ""));
+  const stat = id => { const it = history.filter(h => inBook(h, id)); const v = it.filter(h => h.kind !== "explain").length, x = it.length - v;
+    return {v, x, last: it.length ? Math.max(...it.map(h => h.saved_at)) : 0}; };
+  const list = books.map(b => ({...b, ...stat(b.id)})).sort((a, b) => (b.last || b.created) - (a.last || a.created));
+  const counts = s => nCount(s.v, "video note", "video notes", "वीडियो नोट", "वीडियो नोट्स") + " · " + nCount(s.x, "explanation", "explanations", "व्याख्या", "व्याख्याएँ");
+  const BI = `<span class="bi"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"></path><path d="M4 19.5V21h16"></path></svg></span>`;
+  $("#homeShelf").innerHTML = `<div class="shelf-head"><h2>${t("Your books")}${books.length ? ` <span class="cnt">${books.length}</span>` : ""}</h2>
+      <span style="font-size:13px;color:var(--muted)">${books.length ? t("Open a book, then search. Everything you find is kept inside it.") : t("Create a book for each subject to keep your notes organised.")}</span></div>
+    <div class="shelf">
+      <button type="button" class="book new" data-book-new="1"><span class="plus">+</span><b>${t("New book")}</b><small>${t("One book per subject")}</small></button>
+      ${list.map(b => `<div class="bookwrap"><button type="button" class="book" data-book="${b.id}" style="--bc:${bookColor(b.id)}" title="${esc(t("Open {t}", {t: b.title}))}">
+        ${BI}<span class="bt">${esc(b.title)}</span><span class="bm"><span>${counts(b)}<br>${b.last ? t("Last used {t}", {t: ago(b.last)}) : t("Empty")}</span><span class="open">${t("Open →")}</span></span></button>${b.v + b.x ? dlBtn(b.id, b.title) : ""}</div>`).join("")}
+      ${loose.length ? `<div class="bookwrap"><button type="button" class="book loose" data-book="" title="${t("Items not in any book")}">
+        ${BI}<span class="bt">${t("Unsorted")}</span><span class="bm"><span>${counts(stat(""))}<br>${t("Not in any book yet")}</span><span class="open">${t("Open →")}</span></span></button>${dlBtn("unsorted", t("Unsorted"))}</div>` : ""}
+    </div>`;
+}
+// one small dialog for: new book, rename, delete, move
+function bookDlg(html, onReady){ $("#bookDlg .box").innerHTML = html; $("#bookDlg").classList.remove("hidden"); if (onReady) onReady(); }
+function closeBookDlg(){ $("#bookDlg").classList.add("hidden"); }
+async function api(url, method, body){
+  const r = await fetch(url, {method, headers: {"Content-Type": "application/json"}, body: body ? JSON.stringify(body) : undefined});
+  const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || "HTTP " + r.status); return d;
+}
+async function refreshLibrary(){ await loadBooks(); await loadHistory(); }
+function dlgNewBook(thenMoveKeys){
+  const loose = history.filter(h => inBook(h, "")).length;
+  bookDlg(`<form id="bkForm"><h3 id="bkTitle">New book</h3><p>Give it the name of a subject or a textbook, for example “Discrete Mathematics”.</p>
+    <input type="text" id="bkName" maxlength="60" placeholder="Book title" autocomplete="off" aria-labelledby="bkTitle">
+    ${!thenMoveKeys && loose ? `<label class="chk"><input type="checkbox" id="bkAdopt" ${books.length ? "" : "checked"}> Move my ${loose} unsorted item${loose === 1 ? "" : "s"} into this book</label>` : ""}
+    <div class="err" id="bkErr"></div>
+    <div class="act"><button type="button" data-bk="cancel">Cancel</button><button class="primary">Create book</button></div></form>`, () => {
+    $("#bkName").focus();
+    $("#bkForm").onsubmit = async e => { e.preventDefault();
+      try {
+        const b = await api("/api/books", "POST", {title: $("#bkName").value, adopt_unsorted: !!($("#bkAdopt") && $("#bkAdopt").checked)});
+        if (thenMoveKeys) await api("/api/books/move", "POST", {keys: thenMoveKeys, book: b.id});
+        closeBookDlg(); await refreshLibrary(); openBook(b.id);
+      } catch (err) { $("#bkErr").textContent = err.message; } };
+  });
+}
+function dlgRename(b){
+  bookDlg(`<form id="bkForm"><h3 id="bkTitle">Rename book</h3><input type="text" id="bkName" maxlength="60" autocomplete="off" aria-labelledby="bkTitle">
+    <div class="err" id="bkErr"></div><div class="act"><button type="button" data-bk="cancel">Cancel</button><button class="primary">Save</button></div></form>`, () => {
+    $("#bkName").value = b.title; $("#bkName").focus(); $("#bkName").select();
+    $("#bkForm").onsubmit = async e => { e.preventDefault();
+      try { await api("/api/books/" + b.id, "POST", {title: $("#bkName").value}); closeBookDlg(); await refreshLibrary(); }
+      catch (err) { $("#bkErr").textContent = err.message; } };
+  });
+}
+function dlgDelete(b){
+  const n = history.filter(h => inBook(h, b.id)).length;
+  bookDlg(`<h3>Delete “${esc(b.title)}”?</h3><p>Only the book is removed. Its ${n} item${n === 1 ? "" : "s"} will not be deleted; anything that is in no other book moves to Unsorted.</p>
+    <div class="err" id="bkErr"></div><div class="act"><button type="button" data-bk="cancel">Cancel</button><button type="button" class="danger" id="bkDel">Delete book</button></div>`, () => {
+    $("#bkDel").onclick = async () => { try { await api("/api/books/" + b.id, "DELETE"); closeBookDlg(); lib.book = null; await refreshLibrary(); }
+      catch (err) { $("#bkErr").textContent = err.message; } };
+  });
+}
+function dlgMove(keys, what){
+  bookDlg(`<h3>Move ${esc(what)} to…</h3><div class="pick">
+      ${books.filter(b => b.id !== lib.book).map(b => `<button type="button" data-to="${b.id}" style="--bc:${bookColor(b.id)}"><span class="dot"></span>${esc(b.title)}</button>`).join("")}
+      ${lib.book !== "" ? `<button type="button" data-to=""><span class="dot"></span>Unsorted (no book)</button>` : ""}
+      <button type="button" data-to="+new" style="color:var(--accent);font-weight:700">+ New book…</button></div>
+    <div class="err" id="bkErr"></div><div class="act"><button type="button" data-bk="cancel">Cancel</button></div>`, () => {
+    $("#bookDlg .pick").onclick = async e => { const t = e.target.closest("[data-to]"); if (!t) return;
+      if (t.dataset.to === "+new") { dlgNewBook(keys); return; }
+      try { await api("/api/books/move", "POST", {keys, book: t.dataset.to}); closeBookDlg(); await refreshLibrary(); }
+      catch (err) { $("#bkErr").textContent = err.message; } };
+  });
+}
+$("#bookDlg").addEventListener("click", e => { if (e.target.id === "bookDlg" || e.target.closest('[data-bk="cancel"]')) closeBookDlg(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#bookDlg").classList.contains("hidden")) closeBookDlg(); });
+$("#homeShelf").addEventListener("click", e => {
+  if (e.target.closest("[data-book-new]")) { dlgNewBook(); return; }
+  const d = e.target.closest("[data-dl]"); if (d) { downloadBook(d.dataset.dl); return; }
+  const b = e.target.closest("[data-book]"); if (b) openBook(b.dataset.book);
+});
+$("#bookChip").onclick = () => { if (run) return; if (!$("#main").classList.contains("hidden")) goHome(); else { lib.book = null; renderHomeRecent(); } };
+function renderBookBar(){
+  const b = lib.book ? bookOf(lib.book) : null, n = history.filter(h => inBook(h, lib.book)).length;
+  $("#bookBar").style.setProperty("--bc", b ? bookColor(b.id) : "#8b887f");
+  $("#bookBar").innerHTML = `<button type="button" data-bb="back">${t("‹ Books")}</button><span class="dot"></span><h2>${b ? esc(b.title) : t("Unsorted")}</h2>
+    ${n ? `<button type="button" class="primary dl" data-dl="${b ? b.id : "unsorted"}">${DL_SVG}${t("Download book")}</button>` : ""}
+    ${b ? `<button type="button" data-bb="rename">${t("Rename")}</button><button type="button" data-bb="delete">${t("Delete book")}</button>`
+        : n ? `<button type="button" class="primary" data-bb="moveall">${t("Move all {n} to a book…", {n})}</button>` : ""}`;
+}
+// ---- home library: Video notes | Explanations, with search and pages that fit the window
+const lib = {tab: "video", q: "", page: {video: 0, explain: 0}, built: false, book: null};   // book: null = shelf, "" = Unsorted, else a book id
+try { if (localStorage.getItem("st-libtab") === "explain") lib.tab = "explain"; } catch {}
+const IMG_FALLBACK = `onerror="this.onerror=null;this.src='/static/icon-192.png';this.style.objectFit='contain';this.style.padding='10px'"`;
+function libBuild(){
+  $("#homeRecent").innerHTML = `<div class="bookbar" id="bookBar"></div><div class="lib-head">
+      <div class="lib-tabs" role="tablist">
+        <button type="button" role="tab" data-lib="video">${t("Video notes")} <span class="badge" id="libNv">0</span></button>
+        <button type="button" role="tab" data-lib="explain">${t("Explanations")} <span class="badge" id="libNx">0</span></button>
       </div>
-    </fieldset>
+      <input id="libSearch" type="text" autocomplete="off" aria-label="${t("Search your library")}">
+      <div class="lib-pager"><button type="button" id="libPrev" aria-label="Previous page">‹</button><span id="libPage"></span><button type="button" id="libNext" aria-label="Next page">›</button></div>
+    </div><div id="libGrid"></div>`;
+  $("#libSearch").value = lib.q;
+  $("#homeRecent").querySelectorAll("[data-lib]").forEach(b => b.onclick = () => {
+    lib.tab = b.dataset.lib; try { localStorage.setItem("st-libtab", lib.tab); } catch {}
+    renderHomeRecent();
+  });
+  $("#libSearch").oninput = e => { lib.q = e.target.value; lib.page.video = lib.page.explain = 0; renderHomeRecent(); };
+  $("#libPrev").onclick = () => { lib.page[lib.tab]--; renderHomeRecent(); };
+  $("#libNext").onclick = () => { lib.page[lib.tab]++; renderHomeRecent(); };
+  $("#bookBar").onclick = e => { const dl = e.target.closest("[data-dl]"); if (dl) { downloadBook(dl.dataset.dl); return; }
+    const a = e.target.closest("[data-bb]"); if (!a) return;
+    const b = bookOf(lib.book), act = a.dataset.bb;
+    if (act === "back") { lib.book = null; renderHomeRecent(); }
+    else if (act === "rename" && b) dlgRename(b);
+    else if (act === "delete" && b) dlgDelete(b);
+    else if (act === "moveall") { const keys = history.filter(h => inBook(h, "")).map(h => h.key); dlgMove(keys, `all ${keys.length} unsorted items`); }
+  };
+  lib.built = true;
+}
+function libSnippet(t){ const math = []; return unstashMath(esc(stashMath(t || "", math, false)), math); }
+function renderHomeRecent(){
+  if (!lib.built) libBuild();
+  updateBookChip();
+  const shelf = lib.book === null;
+  $("#homeShelf").classList.toggle("hidden", !shelf); $("#homeRecent").classList.toggle("hidden", shelf);
+  if (shelf) { renderShelf(); return; }
+  renderBookBar();
+  const mine = history.filter(h => inBook(h, lib.book));
+  const vids = mine.filter(h => h.kind !== "explain"), exps = mine.filter(h => h.kind === "explain");
+  $("#libNv").textContent = vids.length; $("#libNx").textContent = exps.length;
+  $("#homeRecent").querySelectorAll("[data-lib]").forEach(b => { b.classList.toggle("on", b.dataset.lib === lib.tab); b.setAttribute("aria-selected", b.dataset.lib === lib.tab); });
+  const isV = lib.tab === "video", all = isV ? vids : exps, f = lib.q.trim().toLowerCase();
+  $("#libSearch").placeholder = t(isV ? "Search your video notes…" : "Search your explanations…");
+  const items = all.filter(h => !f || (h.title + " " + h.query + " " + (h.channel || "") + " " + (h.snippet || "")).toLowerCase().includes(f));
+  // how many cards fit: columns from the width, rows from the height left in the window
+  const grid = $("#libGrid"), gap = 14, W = grid.clientWidth || 1000;
+  const minW = isV ? 230 : 280, cols = Math.max(1, Math.floor((W + gap) / (minW + gap)));
+  const colW = (W - gap * (cols - 1)) / cols, cardH = isV ? colW * 9 / 16 + 86 : 104;
+  const avail = window.innerHeight - grid.getBoundingClientRect().top - 24;
+  const rows = Math.max(1, Math.min(isV ? 2 : 4, Math.floor((avail + gap) / (cardH + gap))));
+  const per = cols * rows, pages = Math.max(1, Math.ceil(items.length / per));
+  lib.page[lib.tab] = Math.max(0, Math.min(pages - 1, lib.page[lib.tab]));
+  const pg = lib.page[lib.tab], slice = items.slice(pg * per, pg * per + per);
+  grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+  $("#libPage").textContent = items.length ? t("Page {p} of {n}", {p: pg + 1, n: pages}) : "";
+  $("#libPrev").disabled = pg <= 0; $("#libNext").disabled = pg >= pages - 1;
+  $(".lib-pager").style.visibility = pages > 1 ? "visible" : "hidden";
+  if (!slice.length) {
+    grid.innerHTML = `<div class="lib-empty">${f ? t("Nothing matches “{q}”.", {q: esc(lib.q.trim())})
+      : lib.book === "" ? t("Nothing unsorted here.")
+      : isV ? t("No video notes in this book yet. Type a topic above and press Find &amp; summarise: it will be saved here.")
+            : t("No explanations in this book yet. Switch to “Explain a term” above, or select a word in any notes.")}</div>`;
+    return;
+  }
+  grid.innerHTML = isV ? slice.map(h => `<div class="rcard" data-k="${h.key}" title="${esc(h.title)}">
+      <img class="th" src="${thumbOf(h)}" alt="" loading="lazy" ${IMG_FALLBACK}>
+      <button class="mv" data-mv="${h.key}" title="${t("Move to another book")}" aria-label="${t("Move to another book")}">${MOVE_SVG}</button>
+      <button class="del" data-del="${h.key}" title="${t("Remove from history")}">×</button>
+      <div class="b"><div class="t">${esc(h.title)}</div>
+      <div class="m"><span class="q">${esc(h.query)}</span>${h.duration} · ${ago(h.saved_at)}</div></div></div>`).join("")
+    : slice.map(h => `<div class="xcard" data-k="${h.key}" title="${esc(h.title)}">
+      <button class="mv" data-mv="${h.key}" title="${t("Move to another book")}" aria-label="${t("Move to another book")}">${MOVE_SVG}</button>
+      <button class="del" data-del="${h.key}" title="${t("Remove from history")}">×</button>
+      <div class="t">${esc(h.title)}</div><div class="s">${libSnippet(h.snippet)}</div>
+      <div class="m">${ago(h.saved_at)}${h.lang && h.lang !== "English" ? " · " + esc(h.lang) : ""}</div></div>`).join("");
+}
+let libResizeT = null;
+window.addEventListener("resize", () => { clearTimeout(libResizeT); libResizeT = setTimeout(() => { if (!$("#empty").classList.contains("hidden")) renderHomeRecent(); }, 150); });
+function renderRecentList(){
+  const f = ($("#rfilter").value || "").toLowerCase();
+  const list = history.filter(h => !f || (h.title + " " + h.query + " " + h.channel).toLowerCase().includes(f));
+  $("#rlist").innerHTML = list.length ? list.map(h => `<div class="ritem" data-k="${h.key}">
+      <img class="${h.kind === "explain" ? "exth" : ""}" src="${thumbOf(h)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='/static/icon-192.png';this.style.objectFit='contain';this.style.padding='10px'">
+      <div style="min-width:0;padding-right:24px"><div class="t">${esc(h.title)}</div>
+      <div class="m"><span class="q">${h.kind === "explain" ? t("Explained") : esc(h.query)}</span>${ago(h.saved_at)}${(h.books || []).map(id => bookOf(id)).filter(Boolean).map(b => UI === "hi" ? " · " + esc(b.title) + " में" : " · in " + esc(b.title)).join("")}${h.lang && h.lang !== "English" ? " · " + esc(h.lang) : ""}</div></div>
+      <button class="del" data-del="${h.key}" title="${t("Remove from history")}">×</button></div>`).join("")
+    : `<div style="padding:14px;color:var(--muted);font-size:13px">${history.length ? t("No match.") : t("Nothing yet. Your searches will appear here.")}</div>`;
+}
+function openRecent(){ $("#recentPanel").classList.remove("hidden"); $("#recentBtn").classList.add("on"); renderRecentList(); $("#rfilter").focus(); }
+function closeRecent(){ $("#recentPanel").classList.add("hidden"); $("#recentBtn").classList.remove("on"); }
+$("#recentBtn").onclick = e => { e.stopPropagation(); $("#recentPanel").classList.contains("hidden") ? openRecent() : closeRecent(); };
+$("#rfilter").oninput = renderRecentList;
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeRecent(); });
+document.addEventListener("click", async e => {
+  const del = e.target.closest("[data-del]");
+  if (del) {
+    e.stopPropagation();
+    await fetch("/api/history/" + del.dataset.del, {method: "DELETE"});
+    history = history.filter(h => h.key !== del.dataset.del);
+    renderHomeRecent(); renderRecentList(); return;
+  }
+  const mv = e.target.closest("[data-mv]");
+  if (mv) { e.stopPropagation(); const h = history.find(x => x.key === mv.dataset.mv); dlgMove([mv.dataset.mv], `“${h ? h.title : "this item"}”`); return; }
+  const item = e.target.closest("[data-k]");
+  if (item) { closeRecent(); openSaved(item.dataset.k); return; }
+  if (!e.target.closest("#recentPanel")) closeRecent();
+});
+async function openSaved(key){
+  try {
+    const r = await fetch("/api/history/" + key), d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+    if (d.kind === "explain") { showSavedExplain(d); return; }
+    if (run) run.abort();
+    $("#prog").classList.add("hidden");
+    lastQuery = d.query || ""; $("#q").value = lastQuery;
+    if (d.lang) $("#lang").value = d.lang;
+    notesLangForUI();
+    showVideo(d.video, d.alternatives || []);
+    current.key = d.key || key;
+    current.notes_lang = d.lang || "English"; current.sum_tr = d.summary_tr || {};
+    current.sumView = current.sum_tr[sumKey(trTarget())] ? trTarget() : "orig";
+    current.roadmap = d.roadmap || null; current.rmProgress = d.roadmap_progress || {};
+    showTranscript(d.transcript || [], d.transcript_lang || "", d.transcript_en, d.transcript_hi);
+    notesMd = d.summary_md; current.summary_md = notesMd; paintNotes(true);
+    setStatus("Opened from your saved notes. No new search needed.");
+  } catch (err) { setStatus(err.message || "Couldn't open these notes.", true); loadHistory(); }
+}
+function goHome(){
+  if (run) return;
+  $("#main").classList.add("hidden"); $("#empty").classList.remove("hidden"); $("#prog").classList.add("hidden");
+  setStatus(""); loadHistory();
+}
+$("#homeLink").onclick = goHome;
+loadBooks().then(loadHistory);
 
-    <fieldset><legend data-i18n="set.sources">Paper &amp; video sources</legend>
-      <label class="field"><span>YouTube Data API key</span><input type="password" name="YOUTUBE_API_KEY"></label>
-      <label class="field"><span data-i18n="set.s2">Semantic Scholar API key (optional)</span><input type="password" name="SEMANTIC_SCHOLAR_API_KEY"></label>
-      <label class="field"><span data-i18n="set.unpaywall">E-mail for Unpaywall</span><input type="email" name="UNPAYWALL_EMAIL" placeholder="you@example.com"></label>
-    </fieldset>
+// ---- learning roadmap (inspired by roadmap.sh) ----------------------------------------
+const RM_STATUS = {done: "Done", doing: "In progress", skip: "Skipped"};
+const RM_ICON = `<svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4" r="2"></circle><circle cx="12" cy="20" r="2"></circle><circle cx="5" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle><path d="M12 6v12M10.6 5.4 6.4 10.6M13.4 5.4l4.2 5.2"></path></svg>`;
+let rmBuilding = false, rmRebuildArmed = false;
 
-    <p class="hint small" data-i18n="set.blank">Leave a key blank to keep the saved one.</p>
-  </form>
-  <div class="modal-foot">
-    <button class="btn-ghost" id="settingsCancel" data-i18n="set.cancel">Cancel</button>
-    <button class="btn-primary" id="settingsSave" data-i18n="set.save">Save</button>
-  </div>
-</div>
+function rmAllNodes(rm){ const out = []; rm.milestones.forEach(m => { out.push(m); m.subtopics.forEach(s => out.push(s)); }); return out; }
+function rmFind(id){ return current && current.roadmap ? rmAllNodes(current.roadmap).find(n => n.id === id) : null; }
+function rmStats(){
+  const nodes = rmAllNodes(current.roadmap), p = current.rmProgress || {};
+  const c = {done: 0, doing: 0, skip: 0};
+  nodes.forEach(n => { if (c[p[n.id]] !== undefined) c[p[n.id]]++; });
+  const counted = nodes.length - c.skip;
+  return {...c, total: nodes.length, pct: counted ? Math.round(100 * c.done / counted) : 0};
+}
+function rmNode(n, kind){
+  const st = (current.rmProgress || {})[n.id] || "";
+  const ts = n.ts ? `<span class="nts" data-seek="${toSec(n.ts)}" title="Jump the video to ${n.ts}">▶ ${n.ts}</span>` : "";
+  const mark = st === "done" ? "✓" : st === "doing" ? "•" : "";
+  const cls = kind === "mile" ? "mile" : "sub" + (n.type === "optional" ? " opt" : "");
+  return `<button type="button" class="node ${cls} ${st}" data-node="${n.id}" title="${esc(n.title)}${st ? " · " + RM_STATUS[st] : ""}">
+    <span class="st" aria-hidden="true">${mark}</span><span class="nt">${esc(n.title)}</span>${ts}</button>`;
+}
+function roadmapHTML(mode){
+  const rm = current.roadmap, s = rmStats();
+  const rows = rm.milestones.map((m, i) => {
+    let left = [], right = m.subtopics;
+    if (mode === "full") {
+      if (m.subtopics.length === 1) { (i % 2 ? left = m.subtopics : right = m.subtopics); if (i % 2) right = []; }
+      else { const half = Math.ceil(m.subtopics.length / 2); left = m.subtopics.slice(0, half); right = m.subtopics.slice(half); }
+    }
+    return `<div class="rm-row"><div class="rm-subs left">${left.map(n => rmNode(n, "sub")).join("")}</div>
+      ${rmNode(m, "mile")}<div class="rm-subs right">${right.map(n => rmNode(n, "sub")).join("")}</div></div>`;
+  }).join("");
+  const pre = rm.prerequisites.length ? `<div class="rm-pre"><span>Before you start:</span>${rm.prerequisites.map(p =>
+      `<button type="button" class="rm-topic" data-q="${esc(p)}" title="Find a video on ${esc(p)}">${esc(p)}</button>`).join("")}</div>` : "";
+  const next = rm.next.length ? `<div class="rm-next"><h3>Where to go next</h3><div class="cards">${rm.next.map(n =>
+      `<button type="button" data-q="${esc(n.title)}"><b>${esc(n.title)} →</b>${esc(n.why)}</button>`).join("")}</div></div>` : "";
+  return `<div class="rm rm-${mode}">
+    <div class="rm-head"><div><div class="rm-eyebrow">LEARNING ROADMAP</div><h2>${esc(rm.title)}</h2><p>${esc(rm.goal)}</p></div>
+      <div class="rm-actions">
+        ${mode === "full" ? `<button type="button" data-rm="close">Close ✕</button>` : `<button type="button" data-rm="full">⤢ Full screen</button>`}
+        <button type="button" data-rm="copy">Copy checklist</button>
+        <button type="button" data-rm="rebuild">${rmRebuildArmed ? "Click again: rebuild & reset progress" : "Rebuild"}</button>
+      </div></div>
+    <div class="rm-prog"><div class="bar"><i style="width:${s.pct}%"></i></div>
+      <span><b style="color:var(--ink)">${s.pct}% done</b> · ${s.done} of ${s.total - s.skip}${s.doing ? ` · ${s.doing} in progress` : ""}${s.skip ? ` · ${s.skip} skipped` : ""}</span></div>
+    <div class="rm-legend">
+      <span><i style="background:#F7931E"></i>Milestone</span><span><i style="background:#F3E7D8"></i>Sub-topic</span>
+      <span><i class="lg-opt"></i>Optional</span>
+      <span>Click a node to mark it Done, In progress or Skip</span></div>
+    ${pre}
+    <div class="rm-graph"><svg class="rm-links" aria-hidden="true"></svg>${rows}</div>
+    ${next}</div>`;
+}
+function rmDrawLinks(root){
+  const g = root.querySelector(".rm-graph"); if (!g || !g.offsetParent) return;
+  const svg = g.querySelector(".rm-links"), gr = g.getBoundingClientRect();
+  const rel = r => ({l: r.left - gr.left, r: r.right - gr.left, t: r.top - gr.top, b: r.bottom - gr.top,
+                     cx: (r.left + r.right) / 2 - gr.left, cy: (r.top + r.bottom) / 2 - gr.top});
+  let spine = "", branch = "";
+  const miles = [...g.querySelectorAll(".node.mile")];
+  miles.forEach((m, i) => {
+    const a = rel(m.getBoundingClientRect());
+    if (i) { const p = rel(miles[i - 1].getBoundingClientRect()); spine += `M${p.cx},${p.b} L${a.cx},${a.t} `; }
+    m.parentElement.querySelectorAll(".rm-subs .node").forEach(sn => {
+      const b = rel(sn.getBoundingClientRect()), left = b.cx < a.cx;
+      const x1 = left ? a.l : a.r, x2 = left ? b.r : b.l, mx = (x1 + x2) / 2;
+      branch += `M${x1},${a.cy} C${mx},${a.cy} ${mx},${b.cy} ${x2},${b.cy} `;
+    });
+  });
+  svg.setAttribute("viewBox", `0 0 ${gr.width} ${gr.height}`);
+  svg.innerHTML = `<path class="branch" d="${branch}"></path><path class="spine" d="${spine}"></path>`;
+}
+const rmResize = new ResizeObserver(entries => entries.forEach(e => rmDrawLinks(e.target.closest(".rm") || e.target)));
+function rmMount(container, mode){
+  const keep = container.scrollTop;
+  container.innerHTML = roadmapHTML(mode);
+  container.scrollTop = keep;
+  const g = container.querySelector(".rm-graph");
+  rmResize.observe(g);
+  requestAnimationFrame(() => rmDrawLinks(container));
+}
+function renderRoadmapPane(){
+  const pane = $("#rm");
+  if (!current || !current.video) { pane.innerHTML = ""; return; }
+  if (current.roadmap) { rmMount(pane, "compact"); if (!$("#rmFull").classList.contains("hidden")) rmMount($("#rmFull"), "full"); return; }
+  const ready = current.key && current.summary_md && !(run && !current.key);
+  pane.innerHTML = `<div class="rm-cta">${RM_ICON}
+    <h3>Turn these notes into a learning roadmap</h3>
+    <p>${rmBuilding ? "Building your roadmap from the notes… this usually takes 10–30 seconds."
+       : ready ? "A step-by-step path through this topic, with milestones and sub-topics you can tick off, plus what to learn before and after."
+               : "The roadmap becomes available once the notes have finished."}</p>
+    ${rmBuilding ? `<div class="bar busy" style="max-width:260px;margin:0 auto"><i style="width:60%"></i></div>`
+       : `<button type="button" class="primary" data-rm="build" ${ready ? "" : "disabled"}>Build roadmap</button>`}
+    <div id="rmErr" style="color:#dc2626;font-size:13px;margin-top:12px"></div></div>`;
+}
+async function buildRoadmap(refresh){
+  if (rmBuilding || !current || !current.key) return;
+  const c = current; rmBuilding = true; rmRebuildArmed = false;
+  if (refresh) { c.roadmap = null; }
+  renderRoadmapPane();
+  try {
+    const r = await fetch("/api/roadmap", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({key: c.key, refresh: !!refresh, lang: $("#lang").value})});
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || "HTTP " + r.status);
+    c.roadmap = d.roadmap; c.rmProgress = d.progress || {};
+  } catch (err) {
+    rmBuilding = false;
+    if (current === c) { renderRoadmapPane(); const e = $("#rmErr"); if (e) e.textContent = err.message; }
+    return;
+  }
+  rmBuilding = false;
+  if (current === c) renderRoadmapPane();
+}
+async function rmSetStatus(id, st){
+  const c = current; if (!c || !c.key) return;
+  // the engine applies the milestone <-> sub-topic rules and returns the whole progress map
+  try {
+    const r = await fetch("/api/roadmap/progress", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({key: c.key, id, status: st})});
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || "HTTP " + r.status);
+    c.rmProgress = d.progress || {};
+  } catch (err) { setStatus("Couldn't save roadmap progress: " + err.message, true); return; }
+  if (current !== c) return;
+  renderRoadmapPane();
+  if (!$("#rmCard").classList.contains("hidden")) rmOpenCard(id);
+}
+let rmCardId = null; const rmDefPending = new Set();
+function rmOpenCard(id){
+  const n = rmFind(id); if (!n) return;
+  rmCardId = id;
+  const isMile = /^m\d+$/.test(id), st = (current.rmProgress || {})[id] || "";
+  const kind = isMile ? "MILESTONE" : (n.type === "optional" ? "OPTIONAL SUB-TOPIC" : "SUB-TOPIC");
+  const seg = [["done", "Done"], ["doing", "In progress"], ["skip", "Skip"], ["", "Reset"]].map(([v, l]) =>
+    `<button type="button" data-st="${v}" class="${st === v && v ? "on" : ""}">${l}</button>`).join("");
+  const focus = isMile ? n.summary : n.detail;
+  const def = n.explain ? `<div class="def">${renderRich(n.explain)}</div>`
+    : n.explainErr ? `<div class="def" style="color:#dc2626">${esc(n.explainErr)}</div>`
+    : `<div class="def skel" style="padding:2px 0"><i style="width:94%"></i><i style="width:80%"></i></div>`;
+  $("#rmCard .box").innerHTML = `<div class="kind">${kind}</div><h3 id="rmCardTitle">${esc(n.title)}</h3>
+    <div class="lbl">What it is</div>${def}
+    ${focus ? `<div class="lbl">In this video</div><p>${esc(focus)}</p>` : ""}
+    <div class="lbl">Your progress</div>
+    <div class="row" style="margin-top:0"><span class="seg rm-seg" data-id="${id}">${seg}</span></div>
+    ${isMile && n.subtopics.length ? `<div style="font-size:12px;color:var(--muted);margin-top:8px">Done or Skip here applies to its ${n.subtopics.length} sub-topics too. Ticking every sub-topic completes the milestone.</div>` : ""}
+    <div class="row" style="margin-top:16px">${n.ts ? `<button type="button" class="primary" data-seek="${toSec(n.ts)}">▶ Watch this part (${n.ts})</button>` : ""}
+      <button type="button" data-q="${esc(n.title)}">Find a video on this</button>
+      <button type="button" data-rm="cardclose" style="margin-left:auto">Close</button></div>`;
+  $("#rmCard").classList.remove("hidden");
+  if (!n.explain && !n.explainErr) rmFetchDefinition(id, n);
+}
+async function rmFetchDefinition(id, n){
+  const c = current, tag = c.key + ":" + id;
+  if (!c.key || rmDefPending.has(tag)) return;
+  rmDefPending.add(tag);
+  try {
+    const r = await fetch("/api/roadmap/define", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({key: c.key, id})});
+    const d = await r.json(); if (!r.ok) throw new Error(d.error || "HTTP " + r.status);
+    n.explain = d.explain;
+  } catch (err) { n.explainErr = "Couldn't load the definition: " + err.message; setTimeout(() => delete n.explainErr, 15000); }
+  rmDefPending.delete(tag);
+  if (current === c && rmCardId === id && !$("#rmCard").classList.contains("hidden")) rmOpenCard(id);
+}
+function rmCloseCard(){ $("#rmCard").classList.add("hidden"); rmCardId = null; }
+function rmChecklist(){
+  const rm = current.roadmap, p = current.rmProgress || {};
+  const line = (n, ind) => `${ind}- [${p[n.id] === "done" ? "x" : " "}] ${ind ? "" : "**"}${n.title}${ind ? "" : "**"}${n.ts ? ` (${n.ts})` : ""}${p[n.id] === "skip" ? " (skipped)" : ""}${n.type === "optional" ? " (optional)" : ""}`;
+  return [`# ${rm.title}`, rm.goal, "",
+    rm.prerequisites.length ? `Before you start: ${rm.prerequisites.join(", ")}\n` : "",
+    ...rm.milestones.flatMap(m => [line(m, ""), ...m.subtopics.map(s => line(s, "  "))]),
+    "", rm.next.length ? "## Where to go next" : "", ...rm.next.map(n => `- ${n.title}: ${n.why}`),
+    "", `Video: ${current.video.title} (https://youtu.be/${current.video.id})`].filter((x, i, a) => x !== "" || a[i - 1] !== "").join("\n");
+}
+function searchTopic(q){
+  if (run) { setStatus("Wait for the current search to finish first.", true); return; }
+  rmCloseCard(); $("#rmFull").classList.add("hidden");
+  $("#q").value = q; $("#f").requestSubmit();
+}
+// one delegated handler for the pane, the full-screen view and the node card
+["#rm", "#rmFull", "#rmCard"].forEach(sel => $(sel).addEventListener("click", async e => {
+  const seekEl = e.target.closest("[data-seek]");
+  if (seekEl) { e.stopPropagation(); rmCloseCard(); $("#rmFull").classList.add("hidden"); seek(+seekEl.dataset.seek); return; }
+  const stEl = e.target.closest(".rm-seg [data-st]");
+  if (stEl) { rmSetStatus(stEl.parentElement.dataset.id, stEl.dataset.st); return; }
+  const q = e.target.closest("[data-q]");
+  if (q) { searchTopic(q.dataset.q); return; }
+  const node = e.target.closest("[data-node]");
+  if (node) { rmOpenCard(node.dataset.node); return; }
+  const act = e.target.closest("[data-rm]");
+  if (!act) { if (e.target.id === "rmCard") rmCloseCard(); return; }
+  const a = act.dataset.rm;
+  if (a === "build") buildRoadmap(false);
+  else if (a === "rebuild") { if (rmRebuildArmed) buildRoadmap(true); else { rmRebuildArmed = true; renderRoadmapPane(); setTimeout(() => { if (rmRebuildArmed) { rmRebuildArmed = false; renderRoadmapPane(); } }, 4000); } }
+  else if (a === "full") { $("#rmFull").classList.remove("hidden"); rmMount($("#rmFull"), "full"); }
+  else if (a === "close") $("#rmFull").classList.add("hidden");
+  else if (a === "cardclose") rmCloseCard();
+  else if (a === "copy") {
+    try { await navigator.clipboard.writeText(rmChecklist()); act.textContent = "Copied ✓"; setTimeout(() => act.textContent = "Copy checklist", 1500); }
+    catch { setStatus("Couldn't copy. Select the text manually.", true); }
+  }
+}));
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  if (!$("#rmCard").classList.contains("hidden")) rmCloseCard();
+  else if (!$("#rmFull").classList.contains("hidden")) $("#rmFull").classList.add("hidden");
+});
 
-<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="{{ url_for('static', filename='js/i18n.js') }}?v={{ version }}"></script>
-<script src="{{ url_for('static', filename='js/app.js') }}?v={{ version }}"></script>
+// ---- theme: System -> Light -> Dark, saved on this computer
+const THEMES = ["system", "light", "dark"];
+const THEME_ICON = {
+  system: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M8 20h8M12 16v4"></path></svg>',
+  light: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>',
+  dark: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg>'};
+const THEME_NAME = {system: "System (follows Windows)", light: "Light", dark: "Dark"};
+function applyTheme(t){
+  document.documentElement.dataset.theme = t;
+  $("#themeBtn").innerHTML = THEME_ICON[t];
+  $("#themeBtn").title = tr("Theme: {n}. Click to change.", {n: tr(THEME_NAME[t])});
+  $("#themeBtn").setAttribute("aria-label", tr("Theme: {n}", {n: tr(THEME_NAME[t])}));
+  // the roadmap's connector lines are measured from the layout, so redraw them
+  requestAnimationFrame(() => { ["#rm", "#rmFull"].forEach(s => { if ($(s).querySelector(".rm")) rmDrawLinks($(s)); }); });
+}
+$("#themeBtn").onclick = async () => {
+  const cur = document.documentElement.dataset.theme || "system";
+  const next = THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length];
+  applyTheme(next);
+  try { await fetch("/api/theme", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({theme: next})}); } catch {}
+};
+applyTheme(THEMES.includes(document.documentElement.dataset.theme) ? document.documentElement.dataset.theme : "system");
+
+// ---- quick explain: one term, no video ---------------------------------------------------
+let searchMode = "video", exRun = null, exCur = null, exStack = [];
+const MODE_TEXT = {
+  video: {ph: "What do you want to learn? e.g. backpropagation intuition", btn: "Find & summarise"},
+  explain: {ph: "Which term or concept? e.g. minterm, entropy, TCP handshake", btn: "Explain"}};
+function setMode(m){
+  searchMode = m;
+  document.querySelectorAll(".modeseg button").forEach(b => { b.classList.toggle("on", b.dataset.mode === m); b.setAttribute("aria-pressed", b.dataset.mode === m); });
+  $("#q").placeholder = t(MODE_TEXT[m].ph); $("#go").textContent = t(MODE_TEXT[m].btn);
+}
+document.querySelectorAll(".modeseg button").forEach(b => b.onclick = () => { setMode(b.dataset.mode); $("#q").focus(); });
+
+// ---- interface language: English / हिंदी
+function applyUI(){
+  document.documentElement.lang = UI; document.documentElement.dataset.ui = UI;
+  document.title = UI === "hi" ? "एकाग्र" : "ekagra";
+  const wm = $("#wordmark"); wm.classList.toggle("hi", UI === "hi"); wm.innerHTML = (UI === "hi" ? "एकाग्र" : "ekagra") + "<span>.</span>";
+  document.querySelectorAll("[data-i18n]").forEach(el => { if (el.dataset.en === undefined) el.dataset.en = el.textContent; el.textContent = t(el.dataset.en); });
+  document.querySelectorAll("[data-i18n-html]").forEach(el => { if (el.dataset.en === undefined) el.dataset.en = el.innerHTML.trim(); el.innerHTML = t(el.dataset.en); });
+  document.querySelectorAll("[data-i18n-title]").forEach(el => el.title = t(el.dataset.i18nTitle));
+  document.querySelectorAll("[data-i18n-ph]").forEach(el => el.placeholder = t(el.dataset.i18nPh));
+  $("#homeLink").title = t("Home");
+  const lb = $("#uiLangBtn"); lb.textContent = UI === "hi" ? "English" : "हिंदी";
+  lb.title = UI === "hi" ? "Switch to English" : "हिंदी में देखें"; lb.lang = UI === "hi" ? "en" : "hi";
+  $("#footCopy").textContent = t("© {y} Centre for Development of Advanced Computing (C-DAC). All rights reserved.", {y: new Date().getFullYear()});
+  $("#footDev").innerHTML = `<b>${t("Developed by C-DAC Centre in North East")}</b>`;
+  setMode(searchMode);
+  setWide($("#main").classList.contains("wide"));
+  applyTheme(document.documentElement.dataset.theme || "system");
+  lib.built = false;
+  if (!$("#empty").classList.contains("hidden")) renderHomeRecent(); else updateBookChip();
+  if (!$("#recentPanel").classList.contains("hidden")) renderRecentList();
+  if (typeof current !== "undefined" && current && current.transcript) { showTranscript(current.transcript, current.transcript_lang); }
+  if (typeof current !== "undefined" && current && current.summary_md && !run) paintNotes(true);
+}
+function notesLangForUI(){   // Hindi app writes Hindi notes, English app writes English notes (Hinglish is left alone)
+  const sel = $("#lang");
+  if (UI === "hi" && sel.value === "English") sel.value = "Hindi";
+  else if (UI === "en" && sel.value === "Hindi") sel.value = "English";
+}
+$("#uiLangBtn").onclick = async () => {
+  UI = UI === "hi" ? "en" : "hi"; notesLangForUI(); applyUI();
+  try { await fetch("/api/uilang", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({ui: UI})}); } catch {}
+};
+
+// "RELATED: a; b; c" is the explanation's last line; show it as clickable chips instead
+function splitRelated(md){
+  const m = md.match(/\n?[ \t]*\**RELATED\**:?\**\s*(.*)\s*$/i);
+  if (!m) return {body: md.replace(/\n[ \t]*R(E(L(A(T(E(D)?)?)?)?)?)?$/i, ""), related: []};
+  return {body: md.slice(0, m.index), related: m[1].split(/[;,]/).map(x => x.replace(/[*_`.]/g, "").trim()).filter(Boolean).slice(0, 6)};
+}
+function exPaint(md, final){
+  const {body, related} = splitRelated(md);
+  $("#exBody").innerHTML = renderRich(body) + (final ? "" : `<span class="caret"></span>`);
+  $("#exRelated").innerHTML = final && related.length ? `<div class="lbl">Related terms: click to explain</div>
+    <div class="chips">${related.map(t => `<button type="button" data-ex="${esc(t)}">${esc(t)}</button>`).join("")}</div>` : "";
+}
+function exOpenShell(term, context){
+  $("#exDrawer").classList.remove("hidden");
+  $("#exTerm").textContent = term;
+  $("#exCtx").textContent = context ? `In the context of: ${context}` : "";
+  $("#exBack").classList.toggle("hidden", !exStack.length);
+  $("#exRelated").innerHTML = "";
+  $("#exBody").scrollTop = 0;
+}
+async function openExplain(term, context, fromBack){
+  term = (term || "").replace(/\s+/g, " ").trim(); if (!term) return;
+  if (!fromBack && exCur && exCur.term !== term) exStack.push(exCur);
+  if (exRun) exRun.abort();
+  const ctrl = new AbortController(); exRun = ctrl;
+  exCur = {term, context: context || "", md: ""};
+  exOpenShell(term, context);
+  $("#exBody").innerHTML = `<div class="skel"><p>Explaining “${esc(term)}”…</p><i style="width:90%"></i><i style="width:76%"></i><i style="width:84%"></i></div>`;
+  $("#exStatus").textContent = "Starting…";
+  let md = "", timer = null;
+  try {
+    await readEvents("/api/explain", {term, context: context || "", lang: $("#lang").value, book: bookParam()}, e => {
+      if (exRun !== ctrl) return;
+      if (e.type === "stage") $("#exStatus").textContent = e.msg;
+      else if (e.type === "notes") { md += e.delta; if (!timer) timer = setTimeout(() => { timer = null; exPaint(md, false); }, 120); }
+      else if (e.type === "done") {
+        clearTimeout(timer); md = e.result.summary_md; exCur.md = md; exPaint(md, true);
+        $("#exStatus").textContent = e.result.cached ? "From your saved explanations." : "";
+        loadHistory();
+      } else if (e.type === "error") {
+        clearTimeout(timer); if (md) exPaint(md, true);
+        $("#exStatus").innerHTML = `<span style="color:#dc2626">${esc(e.msg)}</span>`;
+      }
+    }, ctrl.signal);
+  } catch (err) {
+    if (err.name !== "AbortError" && exRun === ctrl) $("#exStatus").innerHTML = `<span style="color:#dc2626">${esc(err.message)}</span>`;
+  } finally { if (exRun === ctrl) exRun = null; }
+}
+function showSavedExplain(d){
+  if (exRun) exRun.abort();
+  exStack = []; exCur = {term: d.term, context: d.context || "", md: d.summary_md};
+  exOpenShell(d.term, d.context);
+  exPaint(d.summary_md, true);
+  $("#exStatus").textContent = "From your saved explanations.";
+}
+function closeExplain(){ if (exRun) exRun.abort(); $("#exDrawer").classList.add("hidden"); exStack = []; exCur = null; }
+$("#exClose").onclick = closeExplain;
+$("#exBack").onclick = () => { const prev = exStack.pop(); if (prev) openExplain(prev.term, prev.context, true); };
+$("#exVideo").onclick = () => {
+  if (!exCur) return;
+  if (run) { $("#exStatus").textContent = "Wait for the current video search to finish first."; return; }
+  const t = exCur.term; closeExplain(); setMode("video"); $("#q").value = t; $("#f").requestSubmit();
+};
+$("#exCopy").onclick = async () => {
+  if (!exCur || !exCur.md) return;
+  const {body, related} = splitRelated(exCur.md);
+  const html = richHTML(body, {title: exCur.term,
+    tail: related.length ? `<p style="color:#5B5853"><b>Related:</b> ${esc(related.join(", "))}</p>` : ""});
+  const plain = `# ${exCur.term}\n\n${body.trim()}\n${related.length ? "\nRelated: " + related.join(", ") + "\n" : ""}`;
+  try { copyDone($("#exCopy"), "Copy", await copyRich(html, plain)); }
+  catch { $("#exStatus").textContent = "Couldn't copy. Select the text manually."; }
+};
+$("#exDrawer").addEventListener("click", e => { const b = e.target.closest("[data-ex]"); if (b) openExplain(b.dataset.ex, exCur ? (exCur.context || exCur.term) : ""); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#exDrawer").classList.contains("hidden")) closeExplain(); });
+
+// select a word or phrase in the notes, transcript or an explanation -> "Explain …"
+const selBtn = $("#selExplain");
+selBtn.addEventListener("mousedown", e => e.preventDefault());          // keep the selection while clicking
+selBtn.onclick = () => {
+  selBtn.classList.add("hidden");
+  const inEx = selBtn.dataset.area === "ex";
+  const ctx = inEx && exCur ? (exCur.context || exCur.term) : (current && current.video ? current.video.title : "");
+  openExplain(selBtn.dataset.term, ctx);
+  try { getSelection().removeAllRanges(); } catch {}
+};
+document.addEventListener("mouseup", e => {
+  if (e.target.closest("#selExplain")) return;
+  setTimeout(() => {
+    const sel = window.getSelection(), txt = String(sel || "").replace(/\s+/g, " ").trim();
+    const node = sel && sel.rangeCount ? sel.anchorNode : null, el = node && (node.nodeType === 1 ? node : node.parentElement);
+    const area = el && el.closest("#sum, #tr, #exBody");
+    if (!area || txt.length < 2 || txt.length > 60) { selBtn.classList.add("hidden"); return; }
+    const r = sel.getRangeAt(0).getBoundingClientRect();
+    selBtn.textContent = `Explain “${txt.length > 30 ? txt.slice(0, 29) + "…" : txt}”`;
+    selBtn.dataset.term = txt; selBtn.dataset.area = area.id === "exBody" ? "ex" : "notes";
+    selBtn.classList.remove("hidden");
+    const w = selBtn.offsetWidth;
+    selBtn.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + "px";
+    selBtn.style.top = Math.min(window.innerHeight - 50, r.bottom + 8) + "px";
+  }, 0);
+});
+document.addEventListener("scroll", () => selBtn.classList.add("hidden"), true);
+
+// ---- rich copy: formatted HTML for Word / Docs / OneNote, with Markdown as the plain-text fallback
+function mathML(tex, display){
+  try {
+    const out = katex.renderToString(tex, {output: "mathml", displayMode: display, throwOnError: false, strict: "ignore"});
+    const m = out.match(/<math[\s\S]*<\/math>/);
+    if (!m) return esc(tex);
+    return m[0].replace(/<annotation[\s\S]*?<\/annotation>/g, "").replace(/<\/?semantics>/g, "");   // Word wants bare MathML
+  } catch { return esc(tex); }
+}
+function richHTML(md, opts){
+  const math = [];
+  let src = stashMath(md, math, true);
+  if (opts.videoId) src = src.replace(/\[((?:\d{1,2}:)?\d{1,2}:\d{2})\]/g, (_, t) => `[${t}](https://youtu.be/${opts.videoId}?t=${toSec(t)})`);
+  let html = DOMPurify.sanitize(marked.parse(src));
+  html = html.replace(/<p>\s*@@M(\d+)@@\s*<\/p>/g, (all, i) => math[+i].display ? `<p style="text-align:center">@@M${i}@@</p>` : all)
+             .replace(/@@M(\d+)@@/g, (_, i) => window.katex ? mathML(math[+i].tex, math[+i].display) : esc(math[+i].tex));
+  // inline styles, because Word ignores page stylesheets
+  html = html.replace(/<table>/g, '<table border="1" cellspacing="0" cellpadding="6" style="border-collapse:collapse;border:1px solid #999">')
+             .replace(/<th(\s|>)/g, '<th style="border:1px solid #999;background:#F3E7D8;text-align:left"$1')
+             .replace(/<td(\s|>)/g, '<td style="border:1px solid #999;vertical-align:top"$1')
+             .replace(/<h2>/g, '<h2 style="color:#C2410C;font-size:14pt;margin:14pt 0 4pt">')
+             .replace(/<h3>/g, '<h3 style="color:#12263F;font-size:12pt;margin:10pt 0 3pt">');
+  return `<div style="font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#1a1a18;line-height:1.45">
+    <h1 style="font-size:18pt;color:#12263F;margin:0 0 4pt">${esc(opts.title)}</h1>
+    ${opts.sub || ""}${html}${opts.tail || ""}</div>`;
+}
+async function copyRich(html, plain){
+  try {
+    await navigator.clipboard.write([new ClipboardItem({
+      "text/html": new Blob([html], {type: "text/html"}), "text/plain": new Blob([plain], {type: "text/plain"})})]);
+    return "rich";
+  } catch {}
+  try {   // older engines: copy a hidden, selected copy of the formatted notes
+    const box = document.createElement("div");
+    box.contentEditable = "true"; box.style.cssText = "position:fixed;left:-9999px;top:0;background:#fff;color:#000"; box.innerHTML = html;
+    document.body.appendChild(box);
+    const r = document.createRange(); r.selectNodeContents(box);
+    const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    const ok = document.execCommand("copy"); sel.removeAllRanges(); box.remove();
+    if (ok) return "rich";
+  } catch {}
+  await navigator.clipboard.writeText(plain);
+  return "plain";
+}
+function copyDone(btn, label, how){
+  btn.textContent = t(how === "rich" ? "Copied with formatting ✓" : "Copied as text ✓");
+  setTimeout(() => btn.textContent = label, 1800);
+}
+$("#copy").onclick = async () => {
+  if (!current || !current.summary_md) return;
+  const v = current.video, url = `https://youtu.be/${v.id}`;
+  const md = shownNotes() || current.summary_md;
+  const html = richHTML(md, {title: v.title, videoId: v.id,
+    sub: `<p style="color:#5B5853;margin:0 0 8pt">${esc(v.channel || "")}${v.duration ? " · " + esc(v.duration) : ""} · <a href="${url}">${url}</a></p>`});
+  try { copyDone($("#copy"), t("Copy notes"), await copyRich(html, `# ${v.title}\n${url}\n\n${md}`)); }
+  catch { setStatus("Couldn't copy. Select the text manually.", true); }
+};
+
+// ---- settings / first run
+let settings = null;
+function syncProv(){
+  const p = document.querySelector("input[name=prov]:checked")?.value;
+  document.querySelectorAll("[data-for]").forEach(el => el.classList.toggle("hidden", el.dataset.for !== p));
+}
+document.querySelectorAll("input[name=prov]").forEach(r => r.onchange = syncProv);
+function openSetup(){
+  document.querySelectorAll("[data-ok]").forEach(el => el.textContent = settings?.has?.[el.dataset.ok] ? "✓ saved" : "");
+  document.querySelector(`input[name=prov][value=${settings?.provider || "gemini"}]`).checked = true;
+  $("#s_om").value = settings?.ollama_model || "";
+  $("#s_speed").value = settings?.speed || "fast";
+  syncProv(); $("#setup").classList.remove("hidden");
+}
+function sMsg(text, kind){
+  $("#s_msg").textContent = text || "";
+  $("#s_msg").style.color = kind === "err" ? "#dc2626" : kind === "ok" ? "#16a34a" : "var(--muted)";
+}
+function closeSetup(){ $("#setup").classList.add("hidden"); sMsg(""); }
+async function loadSettings(){
+  try { settings = await (await fetch("/api/settings")).json(); }
+  catch { setStatus("Couldn't reach the ekagra engine. Close the app and open it again.", true); return; }
+  $("#s_ver").textContent = "v" + (settings.version || "?");
+  if (!settings.ready) { openSetup(); sMsg("Needed: " + settings.missing.join(", ")); }
+}
+$("#gear").onclick = () => { openSetup(); sMsg(""); };
+$("#s_cancel").onclick = closeSetup;
+$("#s_guide").onclick = async () => {
+  try {
+    const r = await fetch("/api/open_setup_page", {method: "POST"});
+    const j = await r.json();
+    sMsg(j.ok ? t("Setup page opened in your browser.") : (j.error || "Could not open the setup page."));
+  } catch (e) { sMsg("Could not open the setup page."); }
+};
+$("#setup").addEventListener("click", e => { if (e.target.id === "setup") closeSetup(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeSetup(); });
+$("#sf").onsubmit = async e => {
+  e.preventDefault();
+  $("#s_save").disabled = true; sMsg("Saving…");
+  try {
+    const r = await fetch("/api/settings", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({youtube_key:$("#s_yt").value, gemini_key:$("#s_gk").value,
+        groq_key:$("#s_qk").value, anthropic_key:$("#s_ak").value,
+        provider:document.querySelector("input[name=prov]:checked").value, ollama_model:$("#s_om").value,
+        speed:$("#s_speed").value})});
+    const s = await r.json();
+    if (!r.ok) throw new Error(s.error || ("HTTP " + r.status));
+    settings = s;
+    document.querySelectorAll("[data-ok]").forEach(el => el.textContent = s.has?.[el.dataset.ok] ? "✓ saved" : "");
+    if (s.save_error) { sMsg(s.save_error, "err"); return; }
+    ["#s_yt","#s_gk","#s_qk","#s_ak"].forEach(x => $(x).value = "");   // only clear once saved
+    if (s.ready) {
+      closeSetup(); setStatus(`Saved. Notes by ${s.provider}. Type a topic to start.`); $("#q").focus();
+    } else {
+      sMsg("Saved, but still needed: " + s.missing.join(", "), "err");
+    }
+  } catch (err) {
+    sMsg("Save failed: " + err.message, "err");
+  } finally { $("#s_save").disabled = false; }
+};
+loadSettings();
+
+$("#f").onsubmit = e => {
+  e.preventDefault();
+  const query = $("#q").value.trim(); if (!query) return;
+  if (searchMode === "explain") { exStack = []; exCur = null; openExplain(query, ""); return; }
+  lastQuery = query;
+  progStart("search");
+  streamRun("/api/search", {query, lang: $("#lang").value, book: bookParam()});
+};
+notesLangForUI();
+applyUI();
+</script>
 </body>
 </html>

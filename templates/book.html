@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="{{ 'hi' if ui == 'hi' else 'en' }}">
+<head>
+<meta charset="utf-8">
+<title>{{ title }} · ekagra</title>
+<link rel="stylesheet" href="/static/katex/katex.min.css">
+<script src="/static/katex/katex.min.js"></script>
+<script src="/static/marked.min.js"></script>
+<script src="/static/purify.min.js"></script>
+<style>
+  @font-face{font-family:"ekagraWM";src:url("/static/fonts/ekagra-wordmark.woff") format("woff");font-weight:800}
+  @font-face{font-family:"ekagraHI";src:url("/static/fonts/ekagra-wordmark-hi.woff") format("woff");font-weight:800}
+  :root{--navy:#12263F;--navy2:#3A5A82;--orange:#F7931E;--accent:#C2410C;--ice:#C9D4E3;--cream:#F6F5F1;
+        --peach:#FFF1E8;--line:#E4E2DB;--ink:#1D1D1B;--muted:#6B6A65;
+        --sans:"Segoe UI","Inter",system-ui,-apple-system,"Nirmala UI","Mangal","Noto Sans Devanagari",sans-serif}
+  @page{size:A4;margin:20mm 18mm 22mm 18mm;
+    @bottom-left{font:8.5pt "Segoe UI",system-ui,sans-serif;color:#6B6A65}
+    @bottom-right{content:counter(page);font:600 9pt "Segoe UI",system-ui,sans-serif;color:#12263F}}
+  @page cover{margin:0;@bottom-left{content:none}@bottom-right{content:none}}
+  @page front{@bottom-left{content:none}}
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{font:10.5pt/1.6 var(--sans);color:var(--ink);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  a{color:var(--accent);text-decoration:none}
+  .mk{font-size:2px;line-height:0;color:#fffffe;letter-spacing:0}
+
+  /* covers */
+  .cover,.back{page:cover;width:210mm;height:296.5mm;break-after:page;position:relative;overflow:hidden}
+  .cover,.back{background:var(--navy);color:#fff}
+  .cover::after,.back::after{content:"";position:absolute;left:0;right:0;bottom:0;height:7mm;background:var(--orange)}
+  .cover .in,.back .in{position:absolute;inset:22mm 20mm 26mm;display:flex;flex-direction:column}
+  .brand{display:flex;align-items:center;gap:12px}
+  .brand img{width:46px;height:46px;border-radius:10px;background:#fff}
+  .wm{font-family:"ekagraWM","Montserrat",var(--sans);font-weight:800;font-size:30px;line-height:1;letter-spacing:-.5px}
+  .wm i,.wmhi i{font-style:normal;color:var(--orange)}
+  .wmhi{font-family:"ekagraHI","Mukta",var(--sans);font-weight:800;font-size:22px;color:var(--ice);margin-left:6px}
+  .tag{font-size:11px;color:var(--ice);margin-top:4px}
+  .cover .label{margin-top:46mm;font-size:11px;font-weight:700;letter-spacing:3px;color:var(--orange)}
+  .cover h1{margin:10px 0 0;font-size:44px;line-height:1.1;font-weight:800;letter-spacing:-1px;max-width:150mm}
+  .cover .rule{width:60px;height:4px;background:var(--orange);border-radius:2px;margin:22px 0 18px}
+  .cover .count{font-size:13px;color:var(--ice)}
+  .heads{margin-top:20mm}
+  .heads h3{margin:0 0 10px;font-size:11px;letter-spacing:2.5px;text-transform:uppercase;color:var(--ice);font-weight:700}
+  .heads ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:10px 18px}
+  .heads li{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;font-weight:600;line-height:1.35;
+    background:rgba(255,255,255,.06);border:1px solid rgba(201,212,227,.25);border-radius:10px;padding:10px 12px}
+  .heads li::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--orange);margin-top:5px}
+  .cover .foot,.back .foot{margin-top:auto;font-size:10px;color:var(--ice);display:flex;justify-content:space-between;gap:12px}
+  .back .about{margin-top:40mm;font-size:11px;font-weight:700;letter-spacing:3px;color:var(--orange);text-transform:uppercase}
+  .back h2{margin:10px 0 14px;font-size:26px;line-height:1.2}
+  .back .sum{font-size:14.5px;line-height:1.7;color:#EEF2F7;max-width:150mm}
+  .back .made{margin-top:24mm;display:flex;align-items:center;gap:14px}
+  .back .links{margin-top:14px;font-size:11px;color:var(--ice)}
+
+  /* contents */
+  .toc{page:front;break-after:page}
+  .toc h1,.part h1{font-size:28px;color:var(--navy);margin:0 0 4px;letter-spacing:-.5px}
+  .toc .sub{color:var(--muted);font-size:10pt;margin-bottom:14px}
+  .toc h2{font-size:11pt;letter-spacing:1.5px;text-transform:uppercase;color:var(--accent);margin:18px 0 6px}
+  .toc ol{list-style:none;margin:0;padding:0}
+  .toc li{display:flex;align-items:baseline;gap:8px;padding:4px 0;font-size:10.5pt;break-inside:avoid}
+  .toc li .n{flex:none;width:26px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .toc li .t{flex:0 1 auto}
+  .toc li .dots{flex:1;border-bottom:1.5px dotted #BDB9AE;transform:translateY(-4px);min-width:20px}
+  .toc li .p{flex:none;width:30px;text-align:right;font-weight:600;color:var(--navy);font-variant-numeric:tabular-nums}
+
+  /* chapters */
+  .ch{break-before:page;position:relative}
+  .ch.ex{break-before:auto;margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}
+  .part{break-before:page;position:relative}
+  .part h1{margin-bottom:6px}.part .sub{color:var(--muted);margin-bottom:6px}
+  .ch .kick{font-size:9pt;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--accent)}
+  .ch h1{font-size:22pt;line-height:1.2;color:var(--navy);margin:4px 0 10px;letter-spacing:-.3px}
+  .ch.ex h1{font-size:16pt}
+  .vmeta{display:flex;gap:12px;align-items:center;background:var(--cream);border:1px solid var(--line);border-radius:10px;padding:10px;margin:0 0 14px;break-inside:avoid}
+  .vmeta img{width:120px;height:68px;object-fit:cover;border-radius:6px;flex:none;background:#ddd}
+  .vmeta b{display:block;color:var(--ink);font-size:10.5pt;line-height:1.35}
+  .vmeta small{color:var(--muted);font-size:9pt}
+  .notes h2{font-size:14pt;color:var(--navy);margin:18px 0 6px;break-after:avoid}
+  .notes h3{font-size:12pt;color:var(--navy);margin:14px 0 4px;break-after:avoid}
+  .notes h4,.notes h5{font-size:10.5pt;margin:10px 0 4px;break-after:avoid}
+  .notes p{margin:6px 0}
+  .notes ul,.notes ol{margin:6px 0;padding-left:22px}
+  .notes li{margin:3px 0}
+  .notes table{border-collapse:collapse;margin:10px 0;font-size:9.5pt;width:100%;break-inside:avoid}
+  .notes th,.notes td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}
+  .notes th{background:var(--peach)}
+  .notes blockquote{margin:8px 0;padding:8px 12px;background:var(--peach);border-left:3px solid var(--orange);border-radius:0 8px 8px 0}
+  .notes code{font:9pt Consolas,ui-monospace,monospace;background:#F1EFEA;padding:1px 4px;border-radius:4px}
+  .notes pre{background:#F1EFEA;padding:10px;border-radius:8px;white-space:pre-wrap;break-inside:avoid}
+  .notes pre code{background:none;padding:0}
+  .notes a.ts{font-weight:600;font-variant-numeric:tabular-nums}
+  .katex-display{margin:8px 0;overflow:hidden}
+</style>
+</head>
+<body>
+<div id="book"></div>
+<script>
+const D = {{ data|safe }};
+const L = D.L;
+{ const st = document.createElement("style");      // running footer: "ekagra. · Book title"   page n
+  st.textContent = `@page{@bottom-left{content:${JSON.stringify("ekagra.  ·  " + D.title)}}} @page front{@bottom-left{content:none}} @page cover{@bottom-left{content:none}}`;
+  document.head.appendChild(st); }
+const esc = s => String(s || "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const toSec = t => t.split(":").reduce((a, b) => a * 60 + +b, 0);
+function stashMath(text, math){
+  const stash = (tex, display) => { math.push({tex, display}); return `@@M${math.length - 1}@@`; };
+  return text.replace(/\$\$([\s\S]+?)\$\$/g, (_, t) => stash(t, true))
+             .replace(/\\\[([\s\S]+?)\\\]/g, (_, t) => stash(t, true))
+             .replace(/\\\(([\s\S]+?)\\\)/g, (_, t) => stash(t, false))
+             .replace(/(^|[^\\$\w])\$(?!\s)([^$\n]+?)(?<!\s)\$(?![\d$])/g, (_, pre, t) => pre + stash(t, false));
+}
+function unstashMath(html, math){
+  return html.replace(/@@M(\d+)@@/g, (_, i) => {
+    const {tex, display} = math[+i];
+    try { return katex.renderToString(tex, {displayMode: display, throwOnError: false, strict: "ignore"}); }
+    catch { return esc(tex); }
+  });
+}
+function rich(md, vid){
+  const math = [];
+  let src = stashMath(md || "", math);
+  src = src.replace(/\[((?:\d{1,2}:)?\d{1,2}:\d{2})\]/g, (_, t) => vid
+    ? `<a class="ts" href="https://www.youtube.com/watch?v=${vid}&t=${toSec(t)}s">▶ ${t}</a>` : `<b>${t}</b>`);
+  let html = DOMPurify.sanitize(marked.parse(src), {ADD_ATTR: ["target"]});
+  html = html.replace(/<(\/?)h([1-5])(\s|>)/g, (_, c, n, r) => `<${c}h${Math.min(+n + 1, 5)}${r}`);  // chapter title is h1
+  return unstashMath(html, math);
+}
+const vids = D.items.filter(i => i.kind === "video"), exs = D.items.filter(i => i.kind === "explain");
+const pg = mk => D.pages[mk] || "";
+const wordmark = `<span class="wm">ekagra<i>.</i></span><span class="wmhi">एकाग्र<i>.</i></span>`;
+let h = "";
+// front cover
+h += `<section class="cover"><div class="in">
+  <div class="brand"><img src="/static/icon-192.png" alt=""><div>${wordmark}<div class="tag">Focused learning, from curiosity to mastery.</div></div></div>
+  <div class="label">${esc(L.label)}</div>
+  <h1>${esc(D.title)}</h1>
+  <div class="rule"></div>
+  <div class="count">${esc(L.count.replace("{v}", D.nv).replace("{x}", D.nx))}</div>
+  ${D.meta.heads && D.meta.heads.length ? `<div class="heads"><h3>${esc(L.inside)}</h3><ul>${D.meta.heads.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
+  <div class="foot"><span>${esc(L.compiled.replace("{d}", D.date))}</span><span>Developed by C-DAC Centre in North East</span></div>
+</div></section>`;
+// contents
+const tocList = (list, start) => `<ol>${list.map((it, i) => `<li><span class="n">${start + i}.</span><span class="t">${esc(it.title)}</span><span class="dots"></span><span class="p">${pg(it.mk)}</span></li>`).join("")}</ol>`;
+h += `<section class="toc"><h1>${esc(L.contents)}</h1><div class="sub">${esc(D.title)} · ${esc(L.count.replace("{v}", D.nv).replace("{x}", D.nx))}</div>
+  ${vids.length ? `<h2>${esc(L.videos)}</h2>${tocList(vids, 1)}` : ""}
+  ${exs.length ? `<h2>${esc(L.explains)}</h2>${tocList(exs, 1)}` : ""}
+</section>`;
+// video lessons
+vids.forEach((it, i) => {
+  const thumb = it.video_id ? `https://i.ytimg.com/vi/${it.video_id}/mqdefault.jpg` : "";
+  h += `<article class="ch">
+    <div class="kick"><span class="mk">EKMK${it.mk} </span>${esc(L.lesson)} ${i + 1}</div><h1>${esc(it.title)}</h1>
+    ${it.video_id ? `<div class="vmeta">${thumb ? `<img src="${thumb}" alt="" onerror="this.remove()">` : ""}<div>
+      <b>${esc(it.video_title)}</b><small>${esc([it.channel, it.duration].filter(Boolean).join(" · "))}</small><br>
+      <small><a href="https://www.youtube.com/watch?v=${it.video_id}">${esc(L.watch)}: youtu.be/${it.video_id}</a></small></div></div>` : ""}
+    <div class="notes">${rich(it.md, it.video_id)}</div></article>`;
+});
+// explanations
+if (exs.length) {
+  h += `<section class="part"><h1>${esc(L.explains)}</h1><div class="sub">${esc(D.title)}</div></section>`;
+  exs.forEach((it, i) => {
+    h += `<article class="ch ex"${i === 0 ? ' style="margin-top:8px;border-top:0"' : ""}>
+      <div class="kick"><span class="mk">EKMK${it.mk} </span>${esc(L.term)} ${i + 1}</div><h1>${esc(it.title)}</h1><div class="notes">${rich(it.md, "")}</div></article>`;
+  });
+}
+// back cover
+h += `<section class="back"><div class="in">
+  <div class="brand"><img src="/static/icon-192.png" alt=""><div>${wordmark}</div></div>
+  <div class="about">${esc(L.about)}</div>
+  <h2>${esc(D.title)}</h2>
+  <div class="sum">${esc(D.meta.summary)}</div>
+  <div class="made"><div><div style="font-size:15px;font-weight:700">${esc(L.made)}</div>
+    <div class="tag" style="font-size:12px">Focused learning, from curiosity to mastery. · Study, not scroll.</div></div></div>
+  <div class="links">Part of the ekagra platform: vectorcircle.netlify.app · sarthitantra.netlify.app<br>github.com/Harshverdhan-Soni/ekagra</div>
+  <div class="foot"><span>© ${D.year} Centre for Development of Advanced Computing (C-DAC)</span><span>Developed by C-DAC Centre in North East</span></div>
+</div></section>`;
+document.getElementById("book").innerHTML = h;
+</script>
+</body>
+</html>

@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ekagra.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE  everyday: a friendly, exact setup guide for students and staff
+   IDEA   a station-by-station route card: each setup step is a stop you tick off
+   PICTURE the route across the navy band, stops filling in as steps are done
+   COLOUR ekagra navy #12263F band, white panels, orange #F7931E progress, rust #C2410C actions
+   TYPE   Montserrat 800 wordmark and titles + Inter text
+   LAYOUT navy band with wordmark, title and route on top; steps in one calm column; platform cards; footer */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e151f);--ink:light-dark(#1a1a18,#ecebe6);--muted:light-dark(#5b6473,#9aa3b2);--line:light-dark(#dfe4ec,#253246);--panel:light-dark(#f5f7fa,#141f2d);--navy:#12263F;--navy2:#1d3a5c;--orange:#F7931E;--rust:light-dark(#C2410C,#f08a3e);--ok:#16a34a;--code:light-dark(#0f1b2b,#0a1119)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--rust)}
+.wrap{max-width:1040px;margin:0 auto;padding:0 max(4vw,16px)}
+.band{background:var(--navy);color:#fff;padding:28px 0 34px}
+.brand{display:flex;align-items:center;gap:14px}
+.brand svg{flex:none}
+.wm{font:800 34px/1 Montserrat,system-ui,sans-serif;letter-spacing:-.01em}
+.wm span{color:var(--orange)}
+.tg{font-size:13px;color:#b9c5d4;margin-top:4px}
+h1{font:800 clamp(30px,4.4vw,46px)/1.08 Montserrat,system-ui,sans-serif;letter-spacing:-.02em;margin:30px 0 10px;text-wrap:balance}
+.lead{max-width:62ch;color:#d6dee8;margin:0 0 26px;font-size:17px}
+.route{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));position:relative;margin-top:8px}
+.route::before{content:"";position:absolute;left:8%;right:8%;top:23px;height:4px;background:#2c4a6e;border-radius:2px}
+.route .fill{position:absolute;left:8%;top:23px;height:4px;background:var(--orange);border-radius:2px;transition:width .4s ease;width:0}
+.stop{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;color:#d6dee8;text-decoration:none;font-size:13px;font-weight:600;padding:0 4px}
+.stop b{display:flex;align-items:center;justify-content:center;width:50px;height:50px;border-radius:50%;background:var(--navy);border:3px solid #3a5a80;color:#fff;font:800 18px Montserrat,sans-serif;transition:background .3s,border-color .3s}
+.stop.done b{background:var(--orange);border-color:var(--orange);color:var(--navy)}
+.stop:hover b{border-color:#fff}
+.count{display:inline-flex;align-items:center;gap:10px;margin-top:22px;font-size:14px;color:#d6dee8}
+.count strong{font:800 22px Montserrat,sans-serif;color:var(--orange)}
+.step{border:1px solid var(--line);border-radius:14px;background:var(--bg);margin:22px 0;overflow:hidden}
+.step>header{display:flex;align-items:center;gap:14px;padding:18px 20px;background:var(--panel);border-bottom:1px solid var(--line)}
+.num{flex:none;width:40px;height:40px;border-radius:50%;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:center;font:800 17px Montserrat,sans-serif}
+.step.done .num{background:var(--ok)}
+.step h2{font:800 21px/1.2 Montserrat,sans-serif;margin:0;flex:1}
+.time{font-size:13px;color:var(--muted);white-space:nowrap}
+.body{padding:18px 20px 20px}
+.why{margin:0 0 14px;color:var(--muted)}
+ol.do{margin:0;padding-left:22px}
+ol.do>li{margin:0 0 12px;padding-left:4px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:10px 16px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 15px Inter,sans-serif;text-decoration:none;cursor:pointer}
+.btn:hover{border-color:var(--rust)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,.tab:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+.btn.go{background:var(--rust);border-color:var(--rust);color:#fff}
+.btn.go:hover{filter:brightness(1.08)}
+.links{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 2px}
+.code{position:relative;background:var(--code);color:#e6edf7;border-radius:10px;margin:10px 0;padding:14px 92px 14px 16px;font:14px/1.6 ui-monospace,Consolas,monospace;overflow-x:auto;white-space:pre}
+.code .cp{position:absolute;top:8px;right:8px;min-height:36px;padding:6px 12px;font-size:13px;background:#24344a;border-color:#3a4f6b;color:#fff}
+.note{border-left:4px solid var(--orange);background:var(--panel);padding:10px 14px;border-radius:0 8px 8px 0;margin:12px 0 0;font-size:15px}
+.tick{display:flex;align-items:center;gap:10px;margin-top:16px;padding-top:14px;border-top:1px dashed var(--line);font-weight:600;cursor:pointer}
+.tick input{width:22px;height:22px;accent-color:var(--ok)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.tab{min-height:40px;padding:8px 16px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 14px Inter,sans-serif;cursor:pointer}
+.tab.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.pane[hidden]{display:none}
+.keys{display:grid;gap:14px}
+.key label{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-weight:600;margin-bottom:6px}
+.key .st{font-weight:500;font-size:13px;color:var(--muted)}
+.key .st.ok{color:var(--ok)}
+.key .st.bad{color:#dc2626}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row input,.row select{flex:1 1 260px;min-height:44px;font:16px ui-monospace,Consolas,monospace;padding:8px 12px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.row select{font-family:Inter,sans-serif}
+.plat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.card{border:1px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:8px;background:var(--bg)}
+.card h3{font:800 19px Montserrat,sans-serif;margin:0}
+.card p{margin:0;color:var(--muted);font-size:15px;flex:1}
+.card .url{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.ico{width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:var(--navy);color:var(--orange)}
+details{border-top:1px solid var(--line);padding:12px 0}
+details:last-of-type{border-bottom:1px solid var(--line)}
+summary{font-weight:600;cursor:pointer}
+details p{margin:8px 0 0;color:var(--muted)}
+h2.sec{font:800 26px Montserrat,sans-serif;margin:40px 0 12px}
+footer{margin-top:44px;background:var(--navy);color:#b9c5d4;font-size:13.5px}
+footer .wrap{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:18px;padding-bottom:20px}
+footer b{color:#fff;font-weight:600}
+code{overflow-wrap:anywhere;font-family:ui-monospace,Consolas,monospace;font-size:.92em;background:var(--panel);padding:1px 5px;border-radius:5px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 16px;border-radius:9px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.show{opacity:1}
+@media (max-width:760px){.plat{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:600px){.route{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:18px}.route::before,.route .fill{display:none}.step>header{flex-wrap:wrap}.time{width:100%;padding-left:54px}.code{padding-right:16px;padding-top:52px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<section class="band">
+  <div class="wrap">
+    <div class="brand">
+      <svg width="52" height="52" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1E3A5F"/><path d="M10 18c7-2 14-1 21 3v28c-7-4-14-5-21-3z" fill="#fff"/><path d="M54 18c-7-2-14-1-21 3v28c7-4 14-5 21-3z" fill="#fff"/><path d="M15 25h11M15 30h11M15 35h11M15 40h8" stroke="#9aa9bd" stroke-width="2.4" stroke-linecap="round"/><path d="M39 26l10 7-10 7z" fill="#F7931E"/></svg>
+      <div><div class="wm">ekagra<span>.</span></div><div class="tg">Focused learning, from curiosity to mastery.</div></div>
+    </div>
+    <h1>Set up ekagra in about 15 minutes</h1>
+    <p class="lead">Install the app, get three free keys, paste them in. Every link and command you need is on this page, with a Copy button.</p>
+    <nav class="route" id="route" aria-label="Setup steps">
+      <div class="fill" id="fill"></div>
+      <a class="stop" href="#install"><b>1</b>Install</a>
+      <a class="stop" href="#youtube"><b>2</b>YouTube key</a>
+      <a class="stop" href="#gemini"><b>3</b>Gemini key</a>
+      <a class="stop" href="#groq"><b>4</b>Groq key</a>
+      <a class="stop" href="#paste"><b>5</b>Paste keys</a>
+      <a class="stop" href="#platform"><b>6</b>Explore</a>
+    </nav>
+    <div class="count"><strong id="doneN">0</strong> of 6 steps done · ticks are remembered in this browser</div>
+  </div>
+</section>
+
+<main class="wrap">
+
+<article class="step" id="install" data-step="1">
+  <header><span class="num">1</span><h2>Install the ekagra app</h2><span class="time">About 5 minutes</span></header>
+  <div class="body">
+    <p class="why">The installer sets up a private Python environment, installs the libraries ekagra needs (Flask, youtube-transcript-api, yt-dlp, requests and the app window) and puts an ekagra icon on your Desktop.</p>
+    <div class="tabs" role="tablist">
+      <button class="tab on" role="tab" data-os="win" aria-selected="true">Windows</button>
+      <button class="tab" role="tab" data-os="mac" aria-selected="false">macOS</button>
+      <button class="tab" role="tab" data-os="lin" aria-selected="false">Linux</button>
+    </div>
+    <div class="pane" data-pane="win">
+      <ol class="do">
+        <li>Install <b>Python 3.9 or newer</b>. In the installer, tick <b>“Add python.exe to PATH”</b>.
+          <div class="links"><a class="btn" href="https://www.python.org/downloads/" target="_blank" rel="noopener">Download Python</a></div></li>
+        <li>Install <b>Git</b> (keep the default options).
+          <div class="links"><a class="btn" href="https://git-scm.com/download/win" target="_blank" rel="noopener">Download Git for Windows</a></div></li>
+        <li>Open <b>PowerShell</b> (Start menu → type “PowerShell”), paste this and press Enter. It downloads ekagra into Documents and runs the installer:
+          <div class="code" id="c-win">cd "$HOME\Documents"
+git clone https://github.com/Harshverdhan-Soni/ekagra.git ekagra
+cd ekagra
+.\INSTALL-Windows.bat<button class="btn cp" data-copy="c-win">Copy</button></div></li>
+        <li>When it says <b>Done!</b>, double-click <b>ekagra</b> on your Desktop.</li>
+      </ol>
+      <p class="note">No Git? Download the ZIP from GitHub (green <b>Code</b> button → <b>Download ZIP</b>), extract it into Documents, then double-click <code>INSTALL-Windows.bat</code> inside it. <a href="https://github.com/Harshverdhan-Soni/ekagra" target="_blank" rel="noopener">Open the GitHub page</a></p>
+    </div>
+    <div class="pane" data-pane="mac" hidden>
+      <ol class="do">
+        <li>Install Python 3.9 or newer from python.org. Git comes with Apple's command line tools; macOS offers to install them the first time you run <code>git</code>.
+          <div class="links"><a class="btn" href="https://www.python.org/downloads/macos/" target="_blank" rel="noopener">Download Python for macOS</a></div></li>
+        <li>Open <b>Terminal</b>, paste this and press Return:
+          <div class="code" id="c-mac">cd ~/Documents
+git clone https://github.com/Harshverdhan-Soni/ekagra.git ekagra
+cd ekagra
+./install-mac.command<button class="btn cp" data-copy="c-mac">Copy</button></div></li>
+        <li>Start ekagra from the <b>ekagra.command</b> file the installer creates.</li>
+      </ol>
+    </div>
+    <div class="pane" data-pane="lin" hidden>
+      <ol class="do">
+        <li>Make sure <code>python3</code>, <code>python3-venv</code> and <code>git</code> are installed (for Ubuntu: <code>sudo apt install python3 python3-venv git</code>).</li>
+        <li>Open a terminal, paste this and press Enter:
+          <div class="code" id="c-lin">cd ~
+git clone https://github.com/Harshverdhan-Soni/ekagra.git ekagra
+cd ekagra
+bash install-linux.sh<button class="btn cp" data-copy="c-lin">Copy</button></div></li>
+        <li>Start ekagra from your applications menu.</li>
+      </ol>
+    </div>
+    <label class="tick"><input type="checkbox" data-done="1"> ekagra is installed and opens</label>
+  </div>
+</article>
+
+<article class="step" id="youtube" data-step="2">
+  <header><span class="num">2</span><h2>Get a YouTube Data API key</h2><span class="time">About 5 minutes · free</span></header>
+  <div class="body">
+    <p class="why">ekagra uses this key to search YouTube and pick the single best video. It needs no billing and no credit card.</p>
+    <ol class="do">
+      <li>Sign in to Google Cloud and create a project named <b>ekagra</b>.
+        <div class="links"><a class="btn go" href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">Create a project</a></div></li>
+      <li>With that project selected, open <b>YouTube Data API v3</b> and click <b>Enable</b>.
+        <div class="links"><a class="btn go" href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">Enable YouTube Data API v3</a></div></li>
+      <li>Go to <b>Credentials</b> → <b>Create credentials</b> → <b>API key</b>. Copy the key: it starts with <code>AIza</code>.
+        <div class="links"><a class="btn go" href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Open Credentials</a></div></li>
+      <li>Recommended: click the key's name → <b>API restrictions</b> → <b>Restrict key</b> → tick <b>YouTube Data API v3</b> → Save. A leaked key then can't be used for anything else.</li>
+    </ol>
+    <p class="note">The free quota is 10,000 units a day, and one topic search uses about 100, so roughly 100 searches a day. It resets at midnight Pacific time, early afternoon in India.</p>
+    <label class="tick"><input type="checkbox" data-done="2"> I have my YouTube key</label>
+  </div>
+</article>
+
+<article class="step" id="gemini" data-step="3">
+  <header><span class="num">3</span><h2>Get a free Gemini API key</h2><span class="time">About 2 minutes · free</span></header>
+  <div class="body">
+    <p class="why">Gemini writes ekagra's notes, explanations and roadmaps. It is the default note writer.</p>
+    <ol class="do">
+      <li>Open Google AI Studio's key page and sign in with your Google account. Accept the terms the first time.
+        <div class="links"><a class="btn go" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Open Google AI Studio keys</a></div></li>
+      <li>Click <b>Create API key</b> (choose the <b>ekagra</b> project if asked) and copy it. It also starts with <code>AIza</code>.</li>
+    </ol>
+    <p class="note">The free tier has daily limits; when Gemini is busy, ekagra switches to Groq on its own. Google may use free-tier requests to improve its products, so don't paste confidential material into ekagra.</p>
+    <label class="tick"><input type="checkbox" data-done="3"> I have my Gemini key</label>
+  </div>
+</article>
+
+<article class="step" id="groq" data-step="4">
+  <header><span class="num">4</span><h2>Get a free Groq API key</h2><span class="time">About 2 minutes · free</span></header>
+  <div class="body">
+    <p class="why">Groq is ekagra's fast backup writer, and it transcribes videos that have no captions. Note the spelling: <b>Groq</b>, not Grok.</p>
+    <ol class="do">
+      <li>Open the Groq console and sign up with Google or email. No card is needed.
+        <div class="links"><a class="btn go" href="https://console.groq.com/keys" target="_blank" rel="noopener">Open Groq API keys</a></div></li>
+      <li>Click <b>Create API Key</b>, name it <b>ekagra</b>, and copy it straight away: Groq shows it only once. It starts with <code>gsk_</code>.</li>
+    </ol>
+    <label class="tick"><input type="checkbox" data-done="4"> I have my Groq key</label>
+  </div>
+</article>
+
+<article class="step" id="paste" data-step="5">
+  <header><span class="num">5</span><h2>Put the keys into ekagra</h2><span class="time">About 1 minute</span></header>
+  <div class="body">
+    <p class="why">Paste each key here to check it looks right, then copy it into ekagra. Keys stay in this tab only: nothing is saved or sent anywhere.</p>
+    <form class="keys" id="kf" autocomplete="off">
+      <div class="key"><label for="k-yt">YouTube Data API key <span class="st" id="s-yt">Paste the key from step 2</span></label>
+        <div class="row"><input id="k-yt" type="password" placeholder="AIza…" spellcheck="false"><button class="btn" type="button" data-show="k-yt">Show</button><button class="btn" type="button" data-copyin="k-yt">Copy</button></div></div>
+      <div class="key"><label for="k-gm">Gemini API key <span class="st" id="s-gm">Paste the key from step 3</span></label>
+        <div class="row"><input id="k-gm" type="password" placeholder="AIza…" spellcheck="false"><button class="btn" type="button" data-show="k-gm">Show</button><button class="btn" type="button" data-copyin="k-gm">Copy</button></div></div>
+      <div class="key"><label for="k-gq">Groq API key <span class="st" id="s-gq">Paste the key from step 4</span></label>
+        <div class="row"><input id="k-gq" type="password" placeholder="gsk_…" spellcheck="false"><button class="btn" type="button" data-show="k-gq">Show</button><button class="btn" type="button" data-copyin="k-gq">Copy</button></div></div>
+      <div class="key"><label for="k-pv">Who writes the notes?</label>
+        <div class="row"><select id="k-pv"><option value="gemini">Gemini (recommended)</option><option value="groq">Groq</option></select></div></div>
+    </form>
+    <h3 style="margin:22px 0 6px">Easiest: paste into ekagra's Settings</h3>
+    <ol class="do">
+      <li>Open ekagra. The first time, Settings opens by itself; later, click <b>⚙</b> at the top right.</li>
+      <li>Copy each key above and paste it into the matching box: <b>YouTube Data API key</b>, <b>Gemini API key</b>, <b>Groq API key</b>. Choose <b>Gemini</b> under “Who writes the notes?”.</li>
+      <li>Click <b>Save</b>. Green ticks appear next to keys that work.</li>
+    </ol>
+    <details>
+      <summary>Or set all keys at once with the settings file</summary>
+      <p>Close ekagra, open the <code>ekagra</code> folder in Documents, open the file <code>.env</code> in Notepad, replace its contents with the text below, and save. Then start ekagra.</p>
+      <div class="code" id="c-env"><span id="envTxt"></span><button class="btn cp" data-copy="c-env">Copy</button></div>
+    </details>
+    <div class="row" style="margin-top:14px"><button class="btn" type="button" id="clr">Clear the keys from this page</button></div>
+    <label class="tick"><input type="checkbox" data-done="5"> The keys are saved in ekagra</label>
+  </div>
+</article>
+
+<section id="platform" data-step="6">
+  <h2 class="sec">Explore the ekagra platform</h2>
+  <p class="why">ekagra brings together focused learning, studying in a group and career support. Two of these already run on the web.</p>
+  <div class="plat">
+    <div class="card"><span class="ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M10 8l5 3-5 3z"/></svg></span>
+      <h3>ekagra app</h3><p>Type any topic and get the single best video with readable notes, roadmaps and quick explanations. The app you just set up.</p><span class="url">On your Desktop after step 1</span></div>
+    <div class="card"><span class="ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="10" r="2.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M15 15c3 0 6 1.8 6 5"/></svg></span>
+      <h3>Vector Circle</h3><p>Study a course track together with your group: progress dots, streaks, a leaderboard and circle chat, with your mentor following along. Accounts are created by the admin; preview a course and apply from the site.</p>
+      <span class="url">vectorcircle.netlify.app</span><a class="btn go" href="https://vectorcircle.netlify.app" target="_blank" rel="noopener">Open Vector Circle</a></div>
+    <div class="card"><span class="ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg></span>
+      <h3>Sarthitantra</h3><p>AI career navigator: finds roles, scores them against your profile, shows skill gaps, tailors your resume and pre-fills applications. You always press Submit yourself.</p>
+      <span class="url">sarthitantra.netlify.app</span><a class="btn go" href="https://sarthitantra.netlify.app" target="_blank" rel="noopener">Open Sarthitantra</a></div>
+  </div>
+  <label class="tick"><input type="checkbox" data-done="6"> I have opened the platform links</label>
+
+  <h2 class="sec">If something goes wrong</h2>
+  <details><summary>“Python was not found” when installing</summary><p>Reinstall Python and tick “Add python.exe to PATH”, then close and reopen PowerShell and run the installer again.</p></details>
+  <details><summary>ekagra says the YouTube quota is used up</summary><p>The free 10,000 units run out after about 100 searches. Wait until the daily reset (early afternoon in India), or reopen saved videos from your books, which use no quota.</p></details>
+  <details><summary>Notes are slow, or Gemini says it is busy</summary><p>The free Gemini tier has limits. ekagra tries Groq automatically; you can also choose Groq in Settings, or set AI speed to Fast.</p></details>
+  <details><summary>A key shows a red mark in Settings</summary><p>Check you copied the whole key with no spaces, and that YouTube Data API v3 is enabled in the same Google Cloud project as the key.</p></details>
+  <details><summary>The video area stays blank</summary><p>ekagra retries on its own; if it still stays blank, click ⟳ Refresh video under the title or press R.</p></details>
+</section>
+</main>
+
+<footer><div class="wrap"><span>© <span id="yr">2026</span> Centre for Development of Advanced Computing (C-DAC). All rights reserved.</span><b>Developed by C-DAC Centre in North East</b></div></footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+{
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+$("#yr").textContent = new Date().getFullYear();
+const toast = msg => { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 1800); };
+async function copyText(txt, label){
+  try { await navigator.clipboard.writeText(txt); toast(label + " copied"); }
+  catch { const ta = document.createElement("textarea"); ta.value = txt; document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); toast(label + " copied"); } catch { toast("Select the text and press Ctrl+C"); } ta.remove(); }
+}
+/* code blocks */
+$$("[data-copy]").forEach(b => b.onclick = () => {
+  const box = document.getElementById(b.dataset.copy); const txt = [...box.childNodes].filter(n => n !== b).map(n => n.textContent).join("").trim();
+  copyText(txt, "Commands");
+});
+/* OS tabs */
+$$(".tab").forEach(t => t.onclick = () => {
+  $$(".tab").forEach(x => { x.classList.toggle("on", x === t); x.setAttribute("aria-selected", x === t); });
+  $$(".pane").forEach(p => p.hidden = p.dataset.pane !== t.dataset.os);
+});
+if (/Mac/i.test(navigator.platform)) $('.tab[data-os="mac"]').click(); else if (/Linux/i.test(navigator.platform) && !/Android/i.test(navigator.userAgent)) $('.tab[data-os="lin"]').click();
+/* progress, remembered in this browser */
+let done = {};
+try { done = JSON.parse(localStorage.getItem("ekagra-setup") || "{}"); } catch {}
+function paint(){
+  const n = [1,2,3,4,5,6].filter(i => done[i]).length;
+  $("#doneN").textContent = n;
+  $$(".stop").forEach((s, i) => s.classList.toggle("done", !!done[i + 1]));
+  $$("[data-step]").forEach(el => el.classList.toggle("done", !!done[el.dataset.step]));
+  let last = 0; for (let i = 1; i <= 6; i++) if (done[i]) last = i;
+  $("#fill").style.width = (last <= 1 ? 0 : (last - 1) / 5 * 84) + "%";
+}
+$$("[data-done]").forEach(c => { c.checked = !!done[c.dataset.done]; c.onchange = () => {
+  done[c.dataset.done] = c.checked; try { localStorage.setItem("ekagra-setup", JSON.stringify(done)); } catch {} paint(); }; });
+paint();
+/* keys: checked by shape only, never stored */
+const rules = {"k-yt": [/^AIza[0-9A-Za-z_\-]{30,}$/, "s-yt", "a key starting with AIza"], "k-gm": [/^AIza[0-9A-Za-z_\-]{30,}$/, "s-gm", "a key starting with AIza"], "k-gq": [/^gsk_[0-9A-Za-z]{20,}$/, "s-gq", "a key starting with gsk_"]};
+function envText(){
+  const v = id => $("#" + id).value.trim();
+  return ["# ekagra settings (written by the setup page)",
+    "YOUTUBE_API_KEY=" + v("k-yt"), "LLM_PROVIDER=" + $("#k-pv").value, "GEMINI_API_KEY=" + v("k-gm"),
+    "GEMINI_MODEL=gemini-flash-latest", "GEMINI_VIDEO_FALLBACK=1", "GROQ_API_KEY=" + v("k-gq"),
+    "GROQ_MODEL=llama-3.3-70b-versatile", "WHISPER_MODEL=whisper-large-v3-turbo", "AI_SPEED=fast", "THEME=system", "UI_LANG=en"].join("\n");
+}
+function check(){
+  for (const id in rules){
+    const [re, sid, hint] = rules[id], v = $("#" + id).value.trim(), st = $("#" + sid);
+    st.className = "st" + (v ? (re.test(v) ? " ok" : " bad") : "");
+    st.textContent = !v ? st.dataset.def : re.test(v) ? "✓ Looks right" : "Check it: expected " + hint;
+  }
+  $("#envTxt").textContent = envText();
+}
+for (const id in rules){ const st = $("#" + rules[id][1]); st.dataset.def = st.textContent; $("#" + id).oninput = check; }
+$("#k-pv").onchange = check;
+$$("[data-show]").forEach(b => b.onclick = () => { const i = $("#" + b.dataset.show); const show = i.type === "password"; i.type = show ? "text" : "password"; b.textContent = show ? "Hide" : "Show"; });
+$$("[data-copyin]").forEach(b => b.onclick = () => { const v = $("#" + b.dataset.copyin).value.trim(); if (!v) return toast("Paste the key first"); copyText(v, "Key"); });
+$("#clr").onclick = () => { for (const id in rules) $("#" + id).value = ""; check(); toast("Keys cleared from this page"); };
+$("#kf").onsubmit = e => e.preventDefault();
+check();
+}
+</script>
+</body>
+</html>

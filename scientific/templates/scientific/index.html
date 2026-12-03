@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="{{ ui }}" data-ui="{{ ui }}" data-theme="{{ theme }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ 'एकाग्र. वैज्ञानिक' if ui == 'hi' else 'ekagra. Scientific' }}</title>
+<link rel="icon" href="{{ url_for('scientific.static', filename='img/logo.svg') }}" type="image/svg+xml">
+<link rel="stylesheet" href="{{ url_for('scientific.static', filename='css/app.css') }}?v={{ sci_version }}">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="/scientific/" aria-label="ekagra. Scientific">
+    <img src="{{ url_for('scientific.static', filename='img/logo.svg') }}" alt="" width="36" height="36">
+    <span class="wordmark lang-en"><span class="ek">ekagra<span class="dot">.</span></span> <span class="sci">Scientific</span></span>
+    <span class="wordmark lang-hi"><span class="ek-hi">एकाग्र<span class="dot">.</span></span> <span class="sci-hi">वैज्ञानिक</span></span>
+  </a>
+
+  <nav class="tabs" aria-label="Main">
+    <button class="tab active" data-view="home" data-i18n="nav.home">Home</button>
+    <button class="tab" data-view="papers" data-i18n="nav.papers">Papers</button>
+    <button class="tab" data-view="library" data-i18n="nav.library">Library</button>
+  </nav>
+
+  <div class="tools">
+    <nav class="appswitch" aria-label="Switch app">
+      <a href="/ekagra" title="ekagra: learn from videos"><span class="ek en">ekagra<b>.</b></span><span class="ek hi">एकाग्र<b>.</b></span></a>
+      <a href="/scientific/" class="on" aria-current="page" title="ekagra. Scientific: read research papers"><span class="sc en">Scientific</span><span class="sc hi">वैज्ञानिक</span></a>
+    </nav>
+    <button class="ai-chip" id="aiChip" title="AI service">
+      <span class="led"></span><span id="aiChipText">AI: …</span>
+    </button>
+    <button class="btn-ghost" id="langBtn" aria-label="Switch language">{{ 'English' if ui == 'hi' else 'हिंदी' }}</button>
+    <button class="icon-btn" id="themeBtn" aria-label="Theme"></button>
+    <button class="icon-btn" id="settingsBtn" aria-label="Settings" title="Settings">⚙</button>
+  </div>
+</header>
+
+<main id="main">
+  <!-- HOME -->
+  <section class="view" data-view="home">
+    <div class="hero">
+      <div class="hero-inner">
+        <p class="eyebrow" data-i18n="hero.eyebrow">Free research companion · for scholars and faculty</p>
+        <h1 data-i18n="hero.title">Read papers with focus.</h1>
+        <p class="hero-sub" data-i18n="hero.sub">Find the right papers, understand them as an interactive roadmap, ask questions with page-cited answers, and keep everything in your research library.</p>
+
+        <form class="search" id="heroSearch" role="search">
+          <span class="search-ico" aria-hidden="true">⌕</span>
+          <input id="heroQuery" type="search" autocomplete="off" data-i18n-ph="hero.placeholder"
+                 placeholder="Search a topic, paper title, DOI or arXiv ID…">
+          <button type="submit" class="btn-primary" data-i18n="hero.search">Search</button>
+        </form>
+
+        <div class="hero-actions">
+          <button class="btn-outline-light" id="uploadBtn"><span aria-hidden="true">⬆</span> <span data-i18n="hero.upload">Upload a PDF</span></button>
+          <button class="btn-outline-light" id="arxivBtn"><span aria-hidden="true">↗</span> <span data-i18n="hero.arxiv">Open an arXiv link</span></button>
+          <input type="file" id="pdfInput" accept="application/pdf" hidden>
+        </div>
+
+        <p class="sources"><span data-i18n="hero.sources">Searches free sources:</span> arXiv · Semantic Scholar · OpenAlex · Crossref · Unpaywall</p>
+      </div>
+    </div>
+
+    <div class="container">
+      <div class="section-head">
+        <h2 data-i18n="home.what">What you can do</h2>
+        <span class="pill" data-i18n="home.phase">Phase 1 · in development</span>
+      </div>
+
+      <div class="cards">
+        <article class="card flagship">
+          <div class="card-top"><span class="glyph">◇</span><span class="tag research" data-i18n="card.flagship">Flagship</span></div>
+          <h3 data-i18n="card.roadmap.t">Paper Roadmap</h3>
+          <p data-i18n="card.roadmap.d">Turn a paper into an interactive mind map, with relevance to your research, a reuse kit, flags &amp; gaps and a glossary.</p>
+        </article>
+        <article class="card">
+          <div class="card-top"><span class="glyph">¶</span></div>
+          <h3 data-i18n="card.notes.t">Paper notes</h3>
+          <p data-i18n="card.notes.d">Summary, key ideas, method, results and limitations. Every claim links to its page.</p>
+        </article>
+        <article class="card">
+          <div class="card-top"><span class="glyph">?</span></div>
+          <h3 data-i18n="card.ask.t">Ask the paper</h3>
+          <p data-i18n="card.ask.d">Questions answered with page and paragraph citations that open the PDF at that spot.</p>
+        </article>
+        <article class="card">
+          <div class="card-top"><span class="glyph">⌕</span></div>
+          <h3 data-i18n="card.find.t">Find papers + talks</h3>
+          <p data-i18n="card.find.d">Ranked papers for a topic, each paired with the best explainer video, timestamps matched to sections.</p>
+        </article>
+        <article class="card">
+          <div class="card-top"><span class="glyph">▤</span></div>
+          <h3 data-i18n="card.lib.t">Research library</h3>
+          <p data-i18n="card.lib.d">Projects, reading status, tags and notes, with BibTeX export.</p>
+        </article>
+      </div>
+
+      <div class="section-head">
+        <h2 data-i18n="home.recent">Your library</h2>
+      </div>
+      <div class="empty" id="libraryEmpty">
+        <p class="empty-title" data-i18n="home.empty.t">No papers yet.</p>
+        <p data-i18n="home.empty.d">Upload a PDF, open an arXiv link or search a topic to add your first paper.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- PAPERS (placeholder) -->
+  <section class="view" data-view="papers" hidden>
+    <div class="container">
+      <div class="section-head"><h2 data-i18n="nav.papers">Papers</h2></div>
+      <div class="empty"><p class="empty-title" data-i18n="soon.t">Coming next</p><p data-i18n="soon.papers">Opened papers, their roadmaps and notes will appear here.</p></div>
+    </div>
+  </section>
+
+  <!-- LIBRARY (placeholder) -->
+  <section class="view" data-view="library" hidden>
+    <div class="container">
+      <div class="section-head"><h2 data-i18n="nav.library">Library</h2></div>
+      <div class="empty"><p class="empty-title" data-i18n="soon.t">Coming next</p><p data-i18n="soon.library">Projects, reading status, tags and BibTeX export will appear here.</p></div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <span data-i18n="foot.copy" data-year="{{ year }}">© {{ year }} Centre for Development of Advanced Computing (C-DAC). All rights reserved.</span>
+  <span class="sep">·</span>
+  <span data-i18n="foot.dev">Developed by C-DAC Centre in North East</span>
+  <span class="ver">ekagra v{{ app_version }} · Scientific v{{ sci_version }}</span>
+</footer>
+
+<!-- Settings: the same keys as ekagra (one .env for both), plus paper sources -->
+<div class="scrim" id="scrim" hidden></div>
+<div class="modal" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="setTitle" hidden>
+  <div class="modal-head">
+    <h2 id="setTitle" data-i18n="set.title">Settings</h2>
+    <button class="icon-btn" id="settingsClose" aria-label="Close">✕</button>
+  </div>
+  <form class="modal-body" id="settingsForm" autocomplete="off">
+    <p class="warn" id="setWarn" hidden></p>
+    <p class="hint"><span data-i18n="set.hint">Keys are saved only on this computer, in the .env file. ekagra and Scientific use the same keys.</span><br>
+      <a id="keysGuide" data-i18n="set.howto">How to get free keys →</a> &nbsp;·&nbsp;
+      <a href="/scientific/setup" data-i18n="set.sourcesGuide">Paper sources guide →</a></p>
+
+    <div class="two">
+      <label class="field"><span data-i18n="set.provider">AI service</span>
+        <select name="provider">
+          <option value="gemini">Gemini (free)</option>
+          <option value="groq">Groq (free)</option>
+          <option value="ollama">Ollama (local)</option>
+          <option value="anthropic">Claude (paid)</option>
+        </select>
+      </label>
+      <label class="field"><span data-i18n="set.speed">AI speed</span>
+        <select name="speed">
+          <option value="fast" data-i18n="set.fast">Fast</option>
+          <option value="balanced" data-i18n="set.balanced">Balanced</option>
+          <option value="thorough" data-i18n="set.thorough">Thorough</option>
+        </select>
+      </label>
+    </div>
+
+    <fieldset><legend data-i18n="set.ai">AI and video keys</legend>
+      <label class="field"><span>Gemini API key</span><input type="password" name="gemini_key"></label>
+      <label class="field"><span>Groq API key</span><input type="password" name="groq_key"></label>
+      <label class="field"><span>Claude (Anthropic) API key</span><input type="password" name="anthropic_key"></label>
+      <label class="field"><span>YouTube Data API key</span><input type="password" name="youtube_key"></label>
+      <label class="field"><span data-i18n="set.ollamaModel">Ollama model</span><input type="text" name="ollama_model" placeholder="llama3.1"></label>
+    </fieldset>
+
+    <fieldset><legend data-i18n="set.sources">Paper sources</legend>
+      <label class="field"><span data-i18n="set.s2">Semantic Scholar API key (optional)</span><input type="password" name="SEMANTIC_SCHOLAR_API_KEY"></label>
+      <label class="field"><span data-i18n="set.unpaywall">E-mail for Unpaywall</span><input type="email" name="UNPAYWALL_EMAIL" placeholder="you@example.com"></label>
+    </fieldset>
+
+    <p class="hint small" data-i18n="set.blank">Leave a key blank to keep the saved one.</p>
+  </form>
+  <div class="modal-foot">
+    <button class="btn-ghost" id="settingsCancel" data-i18n="set.cancel">Cancel</button>
+    <button class="btn-primary" id="settingsSave" data-i18n="set.save">Save</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script>window.SCI = {ui: "{{ ui }}", theme: "{{ theme }}"};</script>
+<script src="{{ url_for('scientific.static', filename='js/i18n.js') }}?v={{ sci_version }}"></script>
+<script src="{{ url_for('scientific.static', filename='js/app.js') }}?v={{ sci_version }}"></script>
+</body>
+</html>

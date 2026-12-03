@@ -1,7 +1,8 @@
 @echo off
 cd /d "%~dp0"
-if exist ".venv\Scripts\python.exe" (
-  ".venv\Scripts\python.exe" app.py %*
+rem Start ekagra + ekagra. Scientific without the Desktop shortcut.
+if exist ".venv\Scripts\pythonw.exe" (
+  start "" ".venv\Scripts\pythonw.exe" launcher.py
 ) else (
-  python app.py %*
+  start "" pythonw launcher.py
 )

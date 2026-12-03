@@ -1,40 +1,46 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title ekagra. Scientific - install
+title ekagra. Scientific setup
 echo.
-echo  Installing ekagra. Scientific ...
+echo  === ekagra. Scientific setup (one time) ===
 echo.
 
 set "PY=python"
 where py >nul 2>nul && set "PY=py -3"
-
-if not exist ".venv\Scripts\python.exe" (
-  echo  Creating a virtual environment ...
-  %PY% -m venv .venv || goto :nopython
+%PY% --version >nul 2>nul
+if errorlevel 1 (
+  echo  Python 3.9 or newer is needed. Install it from https://www.python.org/downloads/
+  echo  ^(tick "Add python.exe to PATH" during install^), then run this file again.
+  pause
+  exit /b 1
 )
 
-echo  Installing packages (this can take a few minutes) ...
-".venv\Scripts\python.exe" -m pip install --upgrade pip >nul
-".venv\Scripts\python.exe" -m pip install -r requirements.txt || goto :failed
+echo  [1/4] Creating private Python environment...
+if not exist .venv %PY% -m venv .venv || goto :fail
 
-if not exist ".env" copy ".env.example" ".env" >nul
+echo  [2/4] Installing libraries (a minute or two)...
+.venv\Scripts\python -m pip install --quiet --upgrade pip
+.venv\Scripts\python -m pip install --quiet -r requirements.txt || goto :fail
 
-powershell -NoProfile -ExecutionPolicy Bypass -File "scripts\make-shortcut.ps1" -AppDir "%CD%"
+echo  [3/4] Installing the app-window component...
+.venv\Scripts\python -m pip install --quiet "pywebview>=5" || echo        (skipped - the app will open in an Edge app window instead)
+.venv\Scripts\python -m pip install --quiet pywin32 || echo        (skipped - taskbar pinning may show the Python icon)
+
+if not exist .env copy /y .env.example .env >nul
+
+echo  [4/4] Creating Desktop and Start Menu shortcuts...
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0make_shortcut.ps1" || goto :fail
 
 echo.
-echo  Done. Open "ekagra. Scientific" from your Desktop or Start Menu.
-echo  First run: open Settings (gear icon) and add a free Gemini key.
+echo  Done! Double-click "ekagra. Scientific" on your Desktop.
+echo  The first time it opens, it will ask for your API keys.
 echo.
 pause
 exit /b 0
 
-:nopython
-echo  Python 3.10 or newer was not found. Install it from https://www.python.org/downloads/ (tick "Add python.exe to PATH") and run this again.
-pause
-exit /b 1
-
-:failed
-echo  Package installation failed. Check your internet connection and run this again.
+:fail
+echo.
+echo  Setup failed - see the messages above.
 pause
 exit /b 1
