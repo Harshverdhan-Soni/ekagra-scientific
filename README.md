@@ -173,6 +173,19 @@ already in your papers), choose a project, and import: Zotero's titles, authors,
 without a PDF can be fetched from arXiv or as free open-access PDFs; papers you already have are just added to the
 project, never duplicated.
 
+**Project tools (Library → a project → Research gaps / Related-work draft / Book export).**
+- *Research gaps*: combines each paper's roadmap flags, notes on limitations and its own passages on limitations and
+  future work into 4–8 candidate research questions, each citing its papers (click to open the PDF at that page).
+  Anything the app cannot trace to a paper and passage is dropped. Optional research focus; English, Hindi, Hinglish.
+- *Related-work draft*: written only from the project's papers, organised by theme, optionally positioned against
+  your own work. Citations use keys from the library; invented ones are removed. The reference list is built by the
+  app, never the AI, and each reference is checked against Crossref (DOI title must match) or arXiv. Numbers not found
+  in the cited papers are flagged. Numbered or author–year style; download Markdown, LaTeX (`\\cite{}`) and BibTeX.
+- *Book export*: the project as one A4 compendium — cover, contents, a chapter per paper (TLDR, abstract, notes or
+  roadmap outline, your note), research gaps, related work, a combined glossary and references — as PDF (made with
+  Edge/Chrome in the background), HTML, plus the project's BibTeX.
+Results are kept per project in `cache/sci/projects/<id>/`.
+
 **Saved comparisons (Library).** Every comparison table and two-paper comparison map is kept on this computer
 (`cache/sci/tables/`, `cache/sci/compare/`) with no expiry, and listed in **Library → Saved comparisons**. Filter by
 title or focus, open one any time (no internet needed), or delete it. Comparing the same papers with the same focus

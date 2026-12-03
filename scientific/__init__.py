@@ -14,7 +14,7 @@ from pathlib import Path
 
 from flask import Blueprint, Response, abort, jsonify, render_template, request, send_file, stream_with_context
 
-from . import library, papers, qa, roadmap, s2, search, table, videos, zotero
+from . import book, gaps, library, papers, qa, relwork, roadmap, s2, search, table, videos, zotero
 
 SCI_VERSION = "0.10"
 
@@ -1324,6 +1324,9 @@ def library_project_edit(prid):
 def library_project_delete(prid):
     if not _lib().delete_project(prid):
         return jsonify(error="Project not found."), 404
+    import shutil
+    if re.fullmatch(r"[0-9a-f]{10}", prid):
+        shutil.rmtree(_proj_dir(prid), ignore_errors=True)
     return jsonify(_lib_state())
 
 
@@ -1409,6 +1412,300 @@ def library_bibtex():
         return jsonify(bibtex=text, counts=counts, n=len(metas))
     return Response(text, mimetype="application/x-bibtex; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="{name}.bib"'})
+
+
+# --------------------------------------------------------------------------- project tools (Phase 2)
+def _proj_dir(prid: str) -> Path:
+    return _host["cache_dir"] / "sci" / "projects" / prid
+
+
+def _project(prid: str):
+    d = _lib().data()
+    pr = next((x for x in d["projects"] if x["id"] == prid), None)
+    if not pr:
+        return None, []
+    st = _store()
+    metas = [p for p in st.list() if prid in d["papers"].get(p["id"], {}).get("projects", [])]
+    return pr, metas
+
+
+def _notes_md(pid: str) -> str:
+    folder = _store().folder(pid)
+    for lang in ("en", "hinglish", "hi"):
+        n = qa.load_json(qa.notes_path(folder, lang))
+        if n and n.get("md"):
+            return n["md"]
+    return ""
+
+
+def _gap_inputs(metas: list[dict]) -> list[dict]:
+    out = []
+    for m in metas:
+        pages, ps = _passages(m["id"])
+        rm = roadmap.load(_store().folder(m["id"]))
+        flags = []
+        if rm:
+            flags = [f for f in rm["data"].get("flags", []) if f.get("kind") in ("opportunity", "missing", "contradiction", "reference")]
+        out.append({"pid": m["id"], "title": m.get("title") or "Untitled", "year": m.get("year"), "authors": m.get("authors") or [],
+                    "flags": flags, "limits": gaps.notes_limits(_notes_md(m["id"])), "passages": gaps.evidence_passages(ps),
+                    "pages": len(pages), "has_roadmap": bool(rm), "has_notes": bool(_notes_md(m["id"]))})
+    return out
+
+
+def gap_events(prid: str, focus: str, lang: str):
+    pr, metas = _project(prid)
+    if not pr:
+        yield _ev("error", message="Project not found.")
+        return
+    metas = [m for m in metas if not m.get("scanned")][:30]
+    if not metas:
+        yield _ev("error", message="This project has no readable papers yet. Add papers to it first.")
+        return
+    yield _ev("step", step="gather", n=len(metas))
+    papers_ = _gap_inputs(metas)
+    prompt_len = sum(len(gaps.paper_block(i, p, 4500)) for i, p in enumerate(papers_, 1))
+    use, limit, note = _roadmap_ai(prompt_len + 4_000)
+    who = _name(use)
+    yield _ev("step", step="think", by=who, note=note.replace("This paper is", "These papers are").replace("the roadmap", "the gaps"))
+    prompt = gaps.build_prompt(papers_, limit)
+    system = gaps.system_prompt(lang, focus)
+    raw = None
+    for attempt in (1, 2):
+        out = {}
+        try:
+            yield from _write_json(use, system + (roadmap.RETRY_NOTE if attempt == 2 else ""), prompt, out)
+        except Exception as e:  # noqa: BLE001
+            yield _ev("error", message=_ai_error(who, e, "the research gaps"))
+            return
+        raw, _cut = gaps.salvage(out.get("text", ""))
+        if isinstance(raw, dict) and raw.get("questions"):
+            break
+        finish, model = _ai_last()
+        _save_debug("gaps", out.get("text", ""), finish, model)
+        raw = None
+        if attempt == 1:
+            yield _ev("note", text=f"{who} stopped early. Trying once more…")
+    if raw is None:
+        yield _ev("error", message=f"{who} could not write the research questions twice in a row. Try again in a few minutes.")
+        return
+    yield _ev("step", step="check")
+    res, dropped = gaps.normalise(raw, papers_)
+    if not res["questions"]:
+        yield _ev("error", message="The AI's questions did not cite the papers properly, so none were kept. Try again.")
+        return
+    res.update(project=pr["name"], focus=focus, lang=lang, by=who, created=qa.now(), dropped=dropped,
+               papers=[{"pid": p["pid"], "title": p["title"], "year": p["year"], "has_roadmap": p["has_roadmap"],
+                        "has_notes": p["has_notes"]} for p in papers_])
+    res["markdown"] = gaps.to_markdown(res, res["papers"])
+    folder = _proj_dir(prid)
+    folder.mkdir(parents=True, exist_ok=True)
+    qa.save_json(folder / "gaps.json", res)
+    yield _ev("done", gaps=res)
+
+
+@api.get("/library/projects/<prid>/gaps")
+def project_gaps_get(prid):
+    return jsonify(gaps=qa.load_json(_proj_dir(prid) / "gaps.json") if re.fullmatch(r"[0-9a-f]{10}", prid) else None)
+
+
+@api.get("/library/projects/<prid>/gaps/download")
+def project_gaps_download(prid):
+    g = qa.load_json(_proj_dir(prid) / "gaps.json") if re.fullmatch(r"[0-9a-f]{10}", prid) else None
+    if not g:
+        abort(404)
+    stem = "research-gaps-" + (re.sub(r"[^a-z0-9]+", "-", g.get("project", "").lower()).strip("-") or "project")
+    return Response(g["markdown"], mimetype="text/markdown; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="{stem}.md"'})
+
+
+@api.post("/library/projects/<prid>/gaps")
+def project_gaps_run(prid):
+    b = request.get_json(force=True) or {}
+    return _stream(gap_events(prid, " ".join(str(b.get("focus") or "").split())[:300], _lang(b.get("lang"))))
+
+
+def _collect_text(use, system, prompt, out, max_tokens=8000):
+    """Stream a plain-text AI answer, yielding progress events; the text ends up in out['text']."""
+    buf, n, last = [], 0, time.time()
+    for c in _host["llm_stream"](system, prompt, max_tokens=max_tokens, use=use):
+        if isinstance(c, dict):
+            if c.get("switch"):
+                yield _ev("note", text=c["switch"])
+            continue
+        buf.append(c)
+        n += len(c)
+        if time.time() - last > 0.8:
+            last = time.time()
+            yield _ev("progress", chars=n)
+    out["text"] = "".join(buf)
+
+
+def _verify_ref(meta: dict) -> dict:
+    chk = meta.get("ref_check") or {}
+    if chk.get("state") in ("ok", "mismatch", "notfound", "none") and time.time() - float(chk.get("at") or 0) < 30 * 24 * 3600:
+        return chk
+    v = relwork.verify(meta, _email())
+    v["at"] = time.time()
+    if v["state"] != "unchecked":
+        _store().update(meta["id"], ref_check=v)
+    return v
+
+
+def relwork_events(prid: str, topic: str, length: str, lang: str):
+    pr, metas = _project(prid)
+    if not pr:
+        yield _ev("error", message="Project not found.")
+        return
+    metas = [m for m in metas if not m.get("scanned")][:30]
+    if not metas:
+        yield _ev("error", message="This project has no papers yet. Add papers to it first.")
+        return
+    yield _ev("step", step="gather", n=len(metas))
+    lib = _lib()
+    extras = {m["id"]: {"tldr": m.get("tldr", ""), "notes": relwork.notes_digest(_notes_md(m["id"])),
+                        "note": lib.entry(m["id"]).get("note", "")} for m in metas}
+    entries = relwork.paper_entries(metas, extras)
+    by_key = {e["key"]: e["meta"] for e in entries}
+    use, limit, note = _roadmap_ai(sum(len(relwork.build_prompt([e], "", 10**6)) for e in entries) + 4_000)
+    who = _name(use)
+    yield _ev("step", step="write", by=who, note=note.replace("This paper is", "These papers are").replace("the roadmap", "the draft"))
+    out = {}
+    try:
+        yield from _collect_text(use, relwork.system_prompt(length, lang, topic), relwork.build_prompt(entries, topic, limit), out)
+    except Exception as e:  # noqa: BLE001
+        yield _ev("error", message=_ai_error(who, e, "the related-work draft"))
+        return
+    md, order, removed = relwork.clean_citations(out.get("text", ""), set(by_key))
+    if len(md) < 200 or not order:
+        finish, model = _ai_last()
+        _save_debug("relwork", out.get("text", ""), finish, model)
+        yield _ev("error", message=f"{who} did not write a usable draft (too short or without citations). Try again.")
+        return
+    yield _ev("step", step="check")
+    texts = {k: " ".join(_store().pages(by_key[k]["id"])) for k in order}
+    flags = relwork.check_numbers(md, texts)
+    checks = {}
+    for k in order:
+        checks[k] = {x: y for x, y in _verify_ref(by_key[k]).items() if x != "at"}
+    res = {"md": md, "order": order, "keys": {k: by_key[k]["id"] for k in by_key}, "checks": checks, "flags": flags,
+           "removed": removed, "uncited": [k for k in by_key if k not in order], "topic": topic, "length": length,
+           "lang": lang, "by": who, "created": qa.now(), "project": pr["name"]}
+    folder = _proj_dir(prid)
+    folder.mkdir(parents=True, exist_ok=True)
+    qa.save_json(folder / "relwork.json", res)
+    yield _ev("done", relwork=_relwork_view(res))
+
+
+def _relwork_view(res: dict) -> dict:
+    """The saved draft with its text in every citation style and its reference lists, from current paper details."""
+    st = _store()
+    by_key = {k: st.get(pid) for k, pid in res["keys"].items()}
+    gone = [k for k in res["order"] if not by_key.get(k)]
+    if gone:                                   # a cited paper was deleted since: keep its key readable
+        for k in gone:
+            by_key[k] = {"title": f"[removed paper: {k}]", "authors": [], "year": ""}
+    view = dict(res)
+    view["text"] = {s: relwork.render(res["md"], res["order"], by_key, s) for s in ("numeric", "author-year", "latex")}
+    view["refs"] = {s: relwork.references(res["order"], by_key, s) for s in ("numeric", "author-year")}
+    view["papers"] = {k: {"pid": res["keys"][k], "title": by_key[k].get("title", ""), "year": by_key[k].get("year")} for k in res["order"]}
+    view["uncited_titles"] = [by_key[k].get("title", "") for k in res.get("uncited", []) if by_key.get(k)]
+    return view
+
+
+@api.get("/library/projects/<prid>/relwork")
+def project_relwork_get(prid):
+    res = qa.load_json(_proj_dir(prid) / "relwork.json") if re.fullmatch(r"[0-9a-f]{10}", prid) else None
+    return jsonify(relwork=_relwork_view(res) if res else None)
+
+
+@api.post("/library/projects/<prid>/relwork")
+def project_relwork_run(prid):
+    b = request.get_json(force=True) or {}
+    length = b.get("length") if b.get("length") in relwork.LENGTHS else "medium"
+    lang = "hi" if b.get("lang") == "hi" else "en"
+    return _stream(relwork_events(prid, " ".join(str(b.get("topic") or "").split())[:600], length, lang))
+
+
+def _md_to_tex(md: str) -> str:
+    t = md
+    t = re.sub(r"^###\s*(.+)$", r"\\subsection*{\1}", t, flags=re.M)
+    t = re.sub(r"^##\s*(.+)$", r"\\subsection*{\1}", t, flags=re.M)
+    t = re.sub(r"\*\*(.+?)\*\*", r"\\textbf{\1}", t)
+    t = re.sub(r"(?<![*\w])\*(?!\s)(.+?)(?<!\s)\*(?!\w)", r"\\emph{\1}", t)
+    t = re.sub(r"(?<![\\])([&%#_])", r"\\\1", t)
+    return t
+
+
+@api.get("/library/projects/<prid>/relwork/download")
+def project_relwork_download(prid):
+    res = qa.load_json(_proj_dir(prid) / "relwork.json") if re.fullmatch(r"[0-9a-f]{10}", prid) else None
+    if not res:
+        abort(404)
+    v = _relwork_view(res)
+    style = request.args.get("style") if request.args.get("style") in ("numeric", "author-year") else "numeric"
+    fmt = request.args.get("fmt", "md")
+    stem = "related-work-" + (re.sub(r"[^a-z0-9]+", "-", res.get("project", "").lower()).strip("-") or "project")
+    if fmt == "md":
+        body = f"## Related work\n\n{v['text'][style]}\n\n### References\n\n" + "\n\n".join(v["refs"][style]) + "\n"
+        return Response(body, mimetype="text/markdown; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="{stem}.md"'})
+    if fmt == "tex":
+        body = ("% Related work drafted with ekagra. Scientific from your library. Check every sentence before use.\n"
+                "\\section{Related Work}\n\n" + _md_to_tex(v["text"]["latex"]) + "\n\n% \\bibliography{" + stem + "}\n")
+        return Response(body, mimetype="application/x-tex; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="{stem}.tex"'})
+    if fmt == "bib":
+        st = _store()
+        metas, keys = [], []
+        for k in res["order"]:
+            m = st.get(res["keys"][k])
+            if m:
+                metas.append(m)
+                keys.append(k)
+        text, _c = library.bibtex_for(metas, _bib_fetch, keys)
+        return Response(text, mimetype="application/x-bibtex; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="{stem}.bib"'})
+    abort(400)
+
+
+def _book_html(prid: str, args) -> str:
+    pr, metas = _project(prid)
+    if not pr:
+        abort(404)
+    lib = _lib()
+    items = []
+    for m in sorted(metas, key=lambda x: ((x.get("year") or 0), x.get("title") or "")):
+        items.append({"meta": m, "entry": lib.entry(m["id"]), "notes_md": _notes_md(m["id"]),
+                      "roadmap": roadmap.load(_store().folder(m["id"]))})
+    folder = _proj_dir(prid)
+    g = qa.load_json(folder / "gaps.json")
+    r = qa.load_json(folder / "relwork.json")
+    opts = book.opts_from(args)
+    opts["date"] = datetime.now().strftime("%d %B %Y")
+    return book.build_html(pr, items, opts, g, _relwork_view(r) if r else None, lang="hi" if args.get("lang") == "hi" else "en")
+
+
+@api.get("/library/projects/<prid>/book")
+def project_book_page(prid):
+    return Response(_book_html(prid, request.args), mimetype="text/html")
+
+
+@api.get("/library/projects/<prid>/book/download")
+def project_book_download(prid):
+    pr, metas = _project(prid)
+    if not pr:
+        abort(404)
+    stem = re.sub(r"[^a-z0-9]+", "-", pr["name"].lower()).strip("-") or "project"
+    fmt = request.args.get("fmt", "pdf")
+    if fmt == "bib":
+        text, _c = library.bibtex_for(metas, _bib_fetch)
+        return Response(text, mimetype="application/x-bibtex; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="{stem}.bib"'})
+    if fmt == "html":
+        return Response(_book_html(prid, request.args), mimetype="text/html",
+                        headers={"Content-Disposition": f'attachment; filename="{stem}-compendium.html"'})
+    if fmt == "pdf":
+        q = "&".join(f"{k}={v}" for k, v in request.args.items() if k != "fmt" and re.fullmatch(r"\w+", k) and re.fullmatch(r"[\w-]*", v))
+        data = _make_pdf(request.host_url.rstrip("/") + f"/api/sci/library/projects/{prid}/book?{q}")
+        if data is None:
+            return Response("<script>parent.sciBookFallback && parent.sciBookFallback()</script>", mimetype="text/html")
+        return Response(data, mimetype="application/pdf", headers={"Content-Disposition": f'attachment; filename="{stem}-compendium.pdf"'})
+    abort(400)
 
 
 # --------------------------------------------------------------------------- Zotero import

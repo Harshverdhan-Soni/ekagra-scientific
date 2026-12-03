@@ -142,7 +142,7 @@
   // ---------- Views ----------
   function showView(name) {
     state.view = name;
-    const tab = name === "paper" ? "papers" : name;
+    const tab = name === "paper" ? "papers" : name === "ptool" ? "library" : name;
     $$(".tab").forEach(b => b.classList.toggle("active", b.dataset.view === tab));
     $$("section.view").forEach(s => { s.hidden = s.dataset.view !== name; });
     if (name === "search" && typeof sr !== "undefined" && sr.result && !sr.busy) renderResults();   // shows papers added since
@@ -1451,9 +1451,11 @@
     const pr = lf.kind === "project" ? L.projects.find(p => p.id === lf.id) : null;
     $("#libHead").innerHTML = pr
       ? `<div class="lh"><div><h3>📁 ${esc(pr.name)}</h3>${pr.description ? `<p class="hint">${esc(pr.description)}</p>` : ""}</div>
-          <div class="lh-acts"><button class="btn-link small" id="prEdit">${esc(t("lib.rename"))}</button><button class="btn-link small danger" id="prDel">${esc(t("lib.deleteProject"))}</button></div></div>`
+          <div class="lh-acts"><button class="btn-link small" id="prEdit">${esc(t("lib.rename"))}</button><button class="btn-link small danger" id="prDel">${esc(t("lib.deleteProject"))}</button></div></div>
+        <div class="pt-launch"><button class="btn-ghost small" data-ptgo="gaps">🔎 ${esc(t("pt.gaps"))}</button><button class="btn-ghost small" data-ptgo="related">✍ ${esc(t("pt.related"))}</button><button class="btn-ghost small" data-ptgo="book">📘 ${esc(t("pt.book"))}</button></div>`
       : `<div class="lh"><h3>${esc(t(lf.kind === "unfiled" ? "lib.unfiled" : "lib.all"))}</h3></div>`;
     if (pr) {
+      $$("[data-ptgo]").forEach(b => b.addEventListener("click", () => openTool(pr.id, b.dataset.ptgo)));
       $("#prEdit").addEventListener("click", () => openProjectModal(pr));
       $("#prDel").addEventListener("click", async () => {
         if (!confirm(t("lib.confirmDelProject", { n: pr.name }))) return;
@@ -1622,6 +1624,156 @@
     f.innerHTML = `<button class="btn-ghost" id="zotMore">${esc(t("zot.other"))}</button><button class="btn-primary" data-close>${esc(t("zot.done"))}</button>`;
     $("#zotMore").addEventListener("click", zotReset);
     f.querySelector("[data-close]").addEventListener("click", () => hideModal());
+  }
+
+  // ---------- Project tools (Phase 2): research gaps, related-work draft, book export ----------
+  const pt = { prid: "", tab: "gaps", ctrl: null, gaps: null, rel: null, style: "numeric", busy: false };
+  const ptProject = () => state.lib.projects.find(p => p.id === pt.prid);
+  const ptPapers = () => state.papers.filter(p => libEntry(p.id).projects.includes(pt.prid));
+  function openTool(prid, tab) {
+    if (pt.ctrl) pt.ctrl.abort();
+    pt.prid = prid; pt.tab = tab || "gaps"; pt.gaps = null; pt.rel = null; pt.busy = false;
+    showView("ptool"); renderTool();
+  }
+  $("#ptBack").addEventListener("click", () => { if (pt.ctrl) pt.ctrl.abort(); lf.kind = "project"; lf.id = pt.prid; showView("library"); });
+  $$(".pt-tabs [data-pt]").forEach(b => b.addEventListener("click", () => { if (pt.busy) return; pt.tab = b.dataset.pt; renderTool(); }));
+  async function renderTool() {
+    const pr = ptProject(); if (!pr) { showView("library"); return; }
+    $("#ptTitle").textContent = "📁 " + pr.name;
+    $("#ptCount").textContent = t("pt.nPapers", { n: ptPapers().length });
+    $$(".pt-tabs [data-pt]").forEach(b => b.classList.toggle("on", b.dataset.pt === pt.tab));
+    const body = $("#ptBody");
+    if (pt.tab === "gaps") {
+      if (!pt.gaps) { try { pt.gaps = (await api(`/api/sci/library/projects/${pt.prid}/gaps`)).gaps || false; } catch { pt.gaps = false; } }
+      body.innerHTML = `<p class="hint">${esc(t("pt.gapsIntro"))}</p>
+        <div class="tbl-controls"><label class="field grow"><span>${esc(t("pt.focus"))}</span><input id="gpFocus" type="text" maxlength="300" placeholder="${esc(t("pt.focusPh"))}" value="${esc((pt.gaps && pt.gaps.focus) || "")}"></label>
+          <label class="field"><span>${esc(t("ask.langTip"))}</span><select id="gpLang"><option value="en">English</option><option value="hi">हिंदी</option><option value="hinglish">Hinglish</option></select></label>
+          <button class="btn-primary" id="gpGo">${esc(t(pt.gaps ? "pt.gapsAgain" : "pt.gapsGo"))}</button></div>
+        <div id="gpStatus"></div><div id="gpOut"></div>`;
+      $("#gpLang").value = (pt.gaps && pt.gaps.lang) || (state.lang === "hi" ? "hi" : "en");
+      fancySelect($("#gpLang"));
+      $("#gpGo").addEventListener("click", runGaps);
+      if (pt.gaps) renderGaps();
+    } else if (pt.tab === "related") {
+      if (!pt.rel) { try { pt.rel = (await api(`/api/sci/library/projects/${pt.prid}/relwork`)).relwork || false; } catch { pt.rel = false; } }
+      const r = pt.rel || {};
+      body.innerHTML = `<p class="hint">${esc(t("pt.relIntro"))}</p>
+        <label class="field"><span>${esc(t("pt.topic"))}</span><textarea id="rwTopic" rows="2" maxlength="600" placeholder="${esc(t("pt.topicPh"))}">${esc(r.topic || "")}</textarea></label>
+        <div class="tbl-controls"><label class="field"><span>${esc(t("pt.length"))}</span><select id="rwLen"><option value="short">${esc(t("pt.len.short"))}</option><option value="medium">${esc(t("pt.len.medium"))}</option><option value="long">${esc(t("pt.len.long"))}</option></select></label>
+          <label class="field"><span>${esc(t("ask.langTip"))}</span><select id="rwLang"><option value="en">English</option><option value="hi">हिंदी</option></select></label>
+          <span class="grow"></span><button class="btn-primary" id="rwGo">${esc(t(pt.rel ? "pt.relAgain" : "pt.relGo"))}</button></div>
+        <div id="rwStatus"></div><div id="rwOut"></div>`;
+      $("#rwLen").value = r.length || "medium"; $("#rwLang").value = r.lang || "en";
+      fancySelect($("#rwLen")); fancySelect($("#rwLang"));
+      $("#rwGo").addEventListener("click", runRelwork);
+      if (pt.rel) renderRelwork();
+    } else renderBookTab();
+  }
+  function ptSteps(box, steps, prefix) {
+    box.innerHTML = `<div class="srch-work"><ol class="steps">${steps.map(x => `<li data-step="${x}">${esc(t(prefix + x))}</li>`).join("")}</ol><p class="hint small pt-note"></p></div>`;
+    return (step, by) => { let seen = false; $$("li", box).forEach(li => { if (li.dataset.step === step) { li.className = "doing"; seen = true; if (by && step !== "gather") li.textContent = t(prefix + step + "By", { n: by }); } else if (!seen) li.className = "done"; }); };
+  }
+  async function ptStream(url, body, box, steps, prefix, onDone) {
+    if (pt.busy) return; pt.busy = true;
+    const mark = ptSteps(box, steps, prefix);
+    const ctrl = pt.ctrl = new AbortController();
+    let res = null, chars = 0;
+    try {
+      const resp = await fetch(url, { method: "POST", signal: ctrl.signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      await readEvents(resp, (ev) => {
+        if (ev.type === "step") { mark(ev.step, ev.by); if (ev.note) box.querySelector(".pt-note").textContent = ev.note; }
+        else if (ev.type === "progress") { chars = ev.chars; box.querySelector(".pt-note").textContent = t("pt.writing", { n: fmtN(chars) }); }
+        else if (ev.type === "note") box.querySelector(".pt-note").textContent = ev.text;
+        else if (ev.type === "error") res = { error: ev.message };
+        else if (ev.type === "done") res = ev;
+      });
+    } catch (e) { res = { error: e.name === "AbortError" ? t("rm.cancelled") : t("add.serverFail") }; }
+    pt.busy = false; pt.ctrl = null;
+    if (!res || res.error) { box.innerHTML = `<p class="warn">${esc((res && res.error) || t("add.stopped"))}</p>`; return; }
+    box.innerHTML = ""; onDone(res);
+  }
+  // -- research gaps
+  function runGaps() {
+    if (ptPapers().length < 1) { toast(t("pt.needPapers")); return; }
+    $("#gpOut").innerHTML = "";
+    ptStream(`/api/sci/library/projects/${pt.prid}/gaps`, { focus: $("#gpFocus").value.trim(), lang: $("#gpLang").value }, $("#gpStatus"),
+      ["gather", "think", "check"], "pt.gstep.", (ev) => { pt.gaps = ev.gaps; $("#gpGo").textContent = t("pt.gapsAgain"); renderGaps(); });
+  }
+  function renderGaps() {
+    const g = pt.gaps, P = g.papers || [];
+    const thin = P.filter(p => !p.has_roadmap && !p.has_notes).length;
+    $("#gpOut").innerHTML = `
+      <div class="gp-head"><p>${renderMath(g.summary)}</p>${g.themes.length ? `<div class="chips">${g.themes.map(x => `<span class="chip">${esc(x)}</span>`).join("")}</div>` : ""}</div>
+      ${g.questions.map((q, i) => `<article class="gq">
+        <div class="gq-top"><span class="gq-n">${i + 1}</span><h3>${renderMath(q.q)}</h3></div>
+        <div class="gq-tags"><span class="bdg">${esc(t("pt.type." + q.type.replace(/ /g, "_")))}</span><span class="bdg lvl-${q.difficulty}">${esc(t("pt.diff." + q.difficulty))}</span>${q.spans > 1 ? `<span class="bdg oa">${esc(t("pt.spans", { n: q.spans }))}</span>` : ""}</div>
+        <p>${renderMath(q.why)}</p>
+        <div class="gq-ev"><b>${esc(t("pt.evidence"))}</b><ul>${q.evidence.map(e => { const p = P[e.paper] || {}; return `<li><button class="ev-link" data-pid="${esc(p.pid || "")}" data-page="${e.page || ""}">${esc(p.title || "")}${e.cite && e.cite !== "flag" && e.cite !== "notes" ? ` · ${esc(e.cite)}` : e.cite ? ` · ${esc(t("pt.src." + e.cite))}` : ""}</button> ${renderMath(e.says)}</li>`; }).join("")}</ul></div>
+        ${q.approach ? `<p class="gq-x"><b>${esc(t("pt.approach"))}</b> ${renderMath(q.approach)}</p>` : ""}
+        ${q.novelty ? `<p class="gq-x"><b>${esc(t("pt.novelty"))}</b> ${renderMath(q.novelty)}</p>` : ""}
+      </article>`).join("")}
+      <p class="hint small">${esc([t("rm.by", { n: g.by, d: fmtDate(g.created) }), g.focus ? t("pt.focusWas", { f: g.focus }) : "", g.dropped ? t("pt.dropped", { n: g.dropped }) : "", thin ? t("pt.thin", { n: thin }) : ""].filter(Boolean).join(" · "))}</p>
+      <div class="rc-acts"><button class="btn-ghost small" id="gpCopy">${esc(t("pt.copyMd"))}</button><button class="btn-ghost small" id="gpDl">⤓ Markdown</button></div>`;
+    $("#gpCopy").addEventListener("click", () => copyText(g.markdown, t("pt.copied")));
+    $("#gpDl").addEventListener("click", () => { dlFrame().src = `/api/sci/library/projects/${pt.prid}/gaps/download?_=${Date.now()}`; });
+  }
+  $("#ptBody").addEventListener("click", async (e) => {
+    const b = e.target.closest(".ev-link"); if (!b || !b.dataset.pid) return;
+    await openPaper(b.dataset.pid);
+    if (b.dataset.page && window.sciShowPage) window.sciShowPage(+b.dataset.page);
+  });
+  // -- related work
+  function runRelwork() {
+    if (ptPapers().length < 2) { toast(t("pt.needTwo")); return; }
+    $("#rwOut").innerHTML = "";
+    ptStream(`/api/sci/library/projects/${pt.prid}/relwork`, { topic: $("#rwTopic").value.trim(), length: $("#rwLen").value, lang: $("#rwLang").value },
+      $("#rwStatus"), ["gather", "write", "check"], "pt.rstep.", (ev) => { pt.rel = ev.relwork; $("#rwGo").textContent = t("pt.relAgain"); renderRelwork(); });
+  }
+  const VSTATE = { ok: "✓", mismatch: "⚠", notfound: "✕", unchecked: "?", none: "–" };
+  function renderRelwork() {
+    const r = pt.rel, st = pt.style;
+    const refs = r.refs[st] || [];
+    const keysInRefOrder = st === "numeric" ? r.order : [...r.order].sort((a, b) => refs.findIndex(x => x.includes(r.papers[a].title)) - refs.findIndex(x => x.includes(r.papers[b].title)));
+    const bad = r.order.filter(k => ["mismatch", "notfound"].includes((r.checks[k] || {}).state)).length;
+    $("#rwOut").innerHTML = `
+      <div class="rw-bar"><div class="seg">${["numeric", "author-year"].map(s => `<button class="${st === s ? "on" : ""}" data-rws="${s}">${esc(t("pt.style." + s))}</button>`).join("")}</div>
+        <span class="hint small">${esc(t("pt.cited", { a: r.order.length, b: r.order.length + r.uncited.length }))}</span></div>
+      <div class="rw-text md">${mdRender(r.text[st])}</div>
+      <h3 class="rw-h">${esc(t("pt.refs"))}</h3>
+      <ol class="rw-refs">${refs.map((x, i) => { const k = keysInRefOrder[i], c = r.checks[k] || {}; return `<li><span class="vchk v-${c.state || "none"}" title="${esc(c.how || "")}${c.title ? ": " + esc(c.title) : ""}">${VSTATE[c.state] || "–"}</span> <span>${renderMath(x).replace(/\*([^*]+)\*/g, "<i>$1</i>")}</span></li>`; }).join("")}</ol>
+      <p class="hint small">${esc(t("pt.vlegend"))}</p>
+      ${bad ? `<p class="warn">${esc(t("pt.vbad", { n: bad }))}</p>` : ""}
+      ${r.flags.length ? `<div class="warn"><b>${esc(t("pt.numFlags"))}</b><ul>${r.flags.map(f => `<li>“${esc(f.sentence)}” → ${esc(f.nums.join(", "))}</li>`).join("")}</ul></div>` : ""}
+      ${r.removed ? `<p class="hint small">${esc(t("pt.removed", { n: r.removed }))}</p>` : ""}
+      ${r.uncited_titles.length ? `<p class="hint small">${esc(t("pt.uncited"))} ${r.uncited_titles.map(esc).join("; ")}</p>` : ""}
+      <p class="hint small">${esc(t("rm.by", { n: r.by, d: fmtDate(r.created) }))} · ${esc(t("pt.checkIt"))}</p>
+      <div class="rc-acts"><button class="btn-ghost small" id="rwCopy">${esc(t("pt.copyMd"))}</button>
+        <button class="btn-ghost small" data-rwdl="md">⤓ Markdown</button><button class="btn-ghost small" data-rwdl="tex">⤓ LaTeX</button><button class="btn-ghost small" data-rwdl="bib">⤓ BibTeX</button></div>`;
+    $$("[data-rws]").forEach(b => b.addEventListener("click", () => { pt.style = b.dataset.rws; renderRelwork(); }));
+    $("#rwCopy").addEventListener("click", () => copyText(`## Related work\n\n${r.text[st]}\n\n### References\n\n${refs.join("\n\n")}`, t("pt.copied")));
+    $$("[data-rwdl]").forEach(b => b.addEventListener("click", () => { dlFrame().src = `/api/sci/library/projects/${pt.prid}/relwork/download?fmt=${b.dataset.rwdl}&style=${st}&_=${Date.now()}`; }));
+  }
+  // -- book export
+  const BOOK_OPTS = ["notes", "roadmap", "abstract", "mynotes", "gaps", "related", "glossary"];
+  async function renderBookTab() {
+    const ps = ptPapers();
+    let g = pt.gaps, r = pt.rel;
+    if (g === null) { try { g = pt.gaps = (await api(`/api/sci/library/projects/${pt.prid}/gaps`)).gaps || false; } catch { g = false; } }
+    if (r === null) { try { r = pt.rel = (await api(`/api/sci/library/projects/${pt.prid}/relwork`)).relwork || false; } catch { r = false; } }
+    $("#ptBody").innerHTML = `<p class="hint">${esc(t("pt.bookIntro"))}</p>
+      <div class="bk-opts">${BOOK_OPTS.map(k => `<label class="ck"><input type="checkbox" data-bo="${k}" ${(k === "gaps" && !g) || (k === "related" && !r) ? "disabled" : "checked"}> ${esc(t("pt.bo." + k))}${(k === "gaps" && !g) || (k === "related" && !r) ? ` <span class="hint small">(${esc(t("pt.notYet"))})</span>` : ""}</label>`).join("")}
+        <label class="ck"><span>${esc(t("pt.citeStyle"))}</span><select id="bkStyle"><option value="numeric">${esc(t("pt.style.numeric"))}</option><option value="author-year">${esc(t("pt.style.author-year"))}</option></select></label></div>
+      <p class="hint small">${esc(t("pt.bookReady", { n: ps.length }))}</p>
+      <div class="rc-acts"><button class="btn-primary" id="bkPdf">⤓ ${esc(t("pt.bookPdf"))}</button><button class="btn-ghost" id="bkPrev">👁 ${esc(t("pt.bookPreview"))}</button>
+        <button class="btn-ghost" id="bkBib">⤓ BibTeX</button><button class="btn-ghost" id="bkHtml">⤓ HTML</button></div>
+      <div id="bkFrameBox" hidden><iframe id="bkFrame" class="bk-frame" title="Book preview"></iframe></div>`;
+    fancySelect($("#bkStyle"));
+    const q = () => BOOK_OPTS.map(k => { const c = $(`[data-bo="${k}"]`); return `${k}=${c.checked && !c.disabled ? 1 : 0}`; }).join("&") + `&style=${$("#bkStyle").value}&lang=${state.lang === "hi" ? "hi" : "en"}`;
+    $("#bkPdf").addEventListener("click", () => { toast(t("pt.bookMaking"), 7000); dlFrame().src = `/api/sci/library/projects/${pt.prid}/book/download?fmt=pdf&${q()}&_=${Date.now()}`; });
+    $("#bkBib").addEventListener("click", () => { dlFrame().src = `/api/sci/library/projects/${pt.prid}/book/download?fmt=bib&_=${Date.now()}`; });
+    $("#bkHtml").addEventListener("click", () => { dlFrame().src = `/api/sci/library/projects/${pt.prid}/book/download?fmt=html&${q()}&_=${Date.now()}`; });
+    $("#bkPrev").addEventListener("click", () => { $("#bkFrameBox").hidden = false; $("#bkFrame").src = `/api/sci/library/projects/${pt.prid}/book?${q()}`; $("#bkFrameBox").scrollIntoView({ behavior: "smooth" }); });
+    window.sciBookFallback = () => { toast(t("tbl.pdfPrint"), 6000); dlFrame().src = `/api/sci/library/projects/${pt.prid}/book?${q()}&auto=1`; };
   }
 
   // ---------- Saved comparisons (Library): every table and comparison map kept on this computer ----------

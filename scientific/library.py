@@ -308,10 +308,11 @@ def crossref_bibtex(doi: str, email: str = "", timeout: int = 15):
     return text if text.startswith("@") and len(text) < 20000 else ""
 
 
-def bibtex_for(metas: list[dict], fetch=None) -> tuple[str, dict]:
+def bibtex_for(metas: list[dict], fetch=None, keys: list[str] | None = None) -> tuple[str, dict]:
     """BibTeX for several papers. fetch(meta) -> Crossref text or '' (may be cached by the caller).
+    keys: citation keys to use (e.g. the ones a draft cites); made unique when not given.
     Returns (text, counts by source)."""
-    keys = unique_keys([cite_key(m) for m in metas])
+    keys = keys or unique_keys([cite_key(m) for m in metas])
     out, counts = [], {"publisher": 0, "arxiv": 0, "built": 0}
     for m, k in zip(metas, keys):
         src = fetch(m) if (fetch and m.get("doi")) else ""
