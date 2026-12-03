@@ -644,3 +644,39 @@ pre.bib{white-space:pre-wrap;font:12.5px/1.5 ui-monospace,Consolas,monospace;bac
 .domsug{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
 .ds-l{font-size:12.5px;font-weight:600;color:var(--research)}
 .dchip.sug{border-color:color-mix(in srgb,var(--research) 55%,transparent);border-style:dashed}
+
+/* ---------- Modern dropdowns (fancySelect) ---------- */
+.fsel{position:relative;display:inline-block;min-width:200px}
+.fsel.wide{display:block;width:100%}
+.fsel-native{position:absolute!important;opacity:0;pointer-events:none;width:1px;height:1px;overflow:hidden}
+.fsel-btn{width:100%;display:flex;align-items:center;gap:8px;text-align:left;font:inherit;font-size:14.5px;color:var(--head);
+  background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:9px 12px;cursor:pointer;
+  box-shadow:0 1px 2px rgba(0,0,0,.05);transition:border-color .15s,box-shadow .15s}
+.fsel-btn:hover{border-color:color-mix(in srgb,var(--research) 60%,var(--line))}
+.fsel-btn:focus-visible,.fsel.open .fsel-btn{outline:0;border-color:var(--research);box-shadow:0 0 0 3px color-mix(in srgb,var(--research) 20%,transparent)}
+.fsel-lab{flex:1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fsel-lab.ph{font-weight:400;color:var(--muted)}
+.fsel-ic{font-size:14px;line-height:1}
+.fsel-chev{width:9px;height:9px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg) translate(-2px,-2px);transition:transform .15s;flex:none;margin-left:4px}
+.fsel.open .fsel-chev{transform:rotate(225deg) translate(-2px,-2px);border-color:var(--research)}
+.fsel-pop{position:absolute;z-index:60;left:0;right:0;min-width:220px;top:calc(100% + 6px);background:var(--card);border:1px solid var(--line);
+  border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.18),0 2px 6px rgba(0,0,0,.08);overflow:hidden;animation:fselIn .12s ease-out}
+.fsel.up .fsel-pop{top:auto;bottom:calc(100% + 6px)}
+@keyframes fselIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.fsel-search{padding:8px;border-bottom:1px solid var(--line)}
+.fsel-search input{width:100%;border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:inherit;font-size:14px;color:var(--ink);background:var(--bg)}
+.fsel-search input:focus{outline:0;border-color:var(--research)}
+.fsel-list{max-height:320px;overflow:auto;padding:6px}
+.fsel-grp{font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--research);padding:8px 10px 4px}
+.fsel-opt{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;cursor:pointer;font-size:14px;color:var(--ink)}
+.fsel-opt.act{background:color-mix(in srgb,var(--research) 12%,transparent)}
+.fsel-opt.sel{color:var(--research);font-weight:600}
+.fsel-opt.ph{color:var(--muted)}
+.fsel-tick{margin-left:auto;opacity:0;color:var(--research);font-weight:700}
+.fsel-opt.sel .fsel-tick{opacity:1}
+.fsel-none{padding:10px;color:var(--muted);font-size:13.5px}
+/* "Latest from" made easy to see */
+.srch-row .months{font-size:14px;color:var(--head);font-weight:600;gap:10px}
+.months-sel{min-width:210px}
+.months-sel .fsel-btn{background:var(--glyph-bg);border-color:color-mix(in srgb,var(--research) 45%,var(--line))}
+.fsel-opt{font-weight:400}.fsel-opt.sel{font-weight:600}

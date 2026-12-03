@@ -581,3 +581,6 @@ Object.assign(I18N.hi, {
   "srch.sugGroup": "✨ आपकी समस्या के लिए सुझाए गए", "srch.allGroup": "सभी क्षेत्र",
   "srch.sugLabel": "आपकी समस्या के लिए सुझाव:", "srch.sugBusy": "आपकी समस्या के अनुकूल क्षेत्र ढूँढे जा रहे हैं…"
 });
+
+Object.assign(I18N.en, { "fsel.search": "Type to filter…", "fsel.none": "Nothing matches." });
+Object.assign(I18N.hi, { "fsel.search": "छाँटने के लिए लिखें…", "fsel.none": "कुछ मेल नहीं खाता।" });

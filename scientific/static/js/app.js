@@ -1797,12 +1797,114 @@
     } catch { toast(t("toast.saveFail")); }
   }
 
+  // ---------- Modern dropdowns: a styled list over a native <select> (the select stays the source of truth) ----------
+  const VALUE = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
+  let fselOpen = null;
+  function fancySelect(sel, opts = {}) {
+    if (!sel || sel.dataset.fancy) return;
+    sel.dataset.fancy = "1";
+    const wrap = document.createElement("div");
+    wrap.className = "fsel" + (opts.cls ? " " + opts.cls : "");
+    sel.parentNode.insertBefore(wrap, sel); wrap.appendChild(sel); sel.classList.add("fsel-native"); sel.tabIndex = -1;
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.className = "fsel-btn"; btn.setAttribute("aria-haspopup", "listbox"); btn.setAttribute("aria-expanded", "false");
+    wrap.appendChild(btn);
+    const pop = document.createElement("div"); pop.className = "fsel-pop"; pop.hidden = true; wrap.appendChild(pop);
+    let active = -1, filter = "";
+    const items = () => [...sel.options].filter(o => !o.hidden);
+    function refresh() {
+      const o = sel.options[sel.selectedIndex];
+      const empty = !o || o.value === "";
+      btn.innerHTML = `${opts.icon ? `<span class="fsel-ic" aria-hidden="true">${opts.icon}</span>` : ""}<span class="fsel-lab${empty ? " ph" : ""}">${esc(o ? o.textContent : "")}</span><span class="fsel-chev" aria-hidden="true"></span>`;
+    }
+    function build() {
+      const f = filter.toLowerCase();
+      let html = opts.search ? `<div class="fsel-search"><input type="search" placeholder="${esc(t("fsel.search"))}" value="${esc(filter)}" aria-label="${esc(t("fsel.search"))}"></div>` : "";
+      html += `<div class="fsel-list" role="listbox">`;
+      let shown = 0;
+      [...sel.children].forEach(node => {
+        const group = node.tagName === "OPTGROUP" ? node : null;
+        const optsIn = group ? [...group.children] : [node];
+        const vis = optsIn.filter(o => o.tagName === "OPTION" && !o.hidden && o.value !== "" && (!f || o.textContent.toLowerCase().includes(f)));
+        if (!vis.length) return;
+        if (group) html += `<div class="fsel-grp">${esc(group.label)}</div>`;
+        vis.forEach(o => {
+          const i = [...sel.options].indexOf(o);
+          html += `<div class="fsel-opt${i === sel.selectedIndex ? " sel" : ""}${o.value === "" ? " ph" : ""}" role="option" data-i="${i}" aria-selected="${i === sel.selectedIndex}">${esc(o.textContent)}<span class="fsel-tick" aria-hidden="true">✓</span></div>`;
+          shown++;
+        });
+      });
+      if (!shown) html += `<div class="fsel-none">${esc(t("fsel.none"))}</div>`;
+      html += `</div>`;
+      pop.innerHTML = html;
+      const inp = pop.querySelector(".fsel-search input");
+      if (inp) {
+        inp.addEventListener("input", () => { filter = inp.value; build(); const n = pop.querySelector(".fsel-search input"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); setActive(0); });
+        inp.addEventListener("keydown", keys);
+      }
+    }
+    const optEls = () => [...pop.querySelectorAll(".fsel-opt")];
+    function setActive(k) {
+      const els = optEls(); if (!els.length) { active = -1; return; }
+      active = Math.max(0, Math.min(els.length - 1, k));
+      els.forEach((e, j) => e.classList.toggle("act", j === active));
+      els[active].scrollIntoView({ block: "nearest" });
+    }
+    function open() {
+      if (fselOpen && fselOpen !== close) fselOpen();
+      filter = ""; build(); pop.hidden = false; wrap.classList.add("open"); btn.setAttribute("aria-expanded", "true");
+      const r = btn.getBoundingClientRect();
+      wrap.classList.toggle("up", window.innerHeight - r.bottom < 300 && r.top > window.innerHeight - r.bottom);
+      const els = optEls(); setActive(Math.max(0, els.findIndex(e => e.classList.contains("sel"))));
+      const inp = pop.querySelector(".fsel-search input"); (inp || btn).focus();
+      fselOpen = close;
+    }
+    function close(focusBtn) {
+      pop.hidden = true; wrap.classList.remove("open"); btn.setAttribute("aria-expanded", "false");
+      if (fselOpen === close) fselOpen = null;
+      if (focusBtn) btn.focus();
+    }
+    function choose(i) {
+      if (sel.selectedIndex !== i) { sel.selectedIndex = i; refresh(); sel.dispatchEvent(new Event("change", { bubbles: true })); }
+      close(true);
+    }
+    function keys(e) {
+      if (e.key === "ArrowDown") { e.preventDefault(); if (pop.hidden) open(); else setActive(active + 1); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); if (pop.hidden) open(); else setActive(active - 1); }
+      else if (e.key === "Home" && !pop.hidden) { e.preventDefault(); setActive(0); }
+      else if (e.key === "End" && !pop.hidden) { e.preventDefault(); setActive(1e9); }
+      else if (e.key === "Enter" || (e.key === " " && e.target === btn)) {
+        e.preventDefault();
+        if (pop.hidden) open(); else { const el = optEls()[active]; if (el) choose(+el.dataset.i); }
+      }
+      else if (e.key === "Escape" && !pop.hidden) { e.preventDefault(); e.stopPropagation(); close(true); }
+      else if (e.key === "Tab" && !pop.hidden) close(false);
+    }
+    btn.addEventListener("click", () => (pop.hidden ? open() : close(true)));
+    btn.addEventListener("keydown", keys);
+    pop.addEventListener("mousedown", (e) => { if (!e.target.closest(".fsel-search")) e.preventDefault(); });
+    pop.addEventListener("click", (e) => { const o = e.target.closest(".fsel-opt"); if (o) choose(+o.dataset.i); });
+    pop.addEventListener("mousemove", (e) => { const o = e.target.closest(".fsel-opt"); if (o) setActive(optEls().indexOf(o)); });
+    // keep in step when code changes the options or the value
+    new MutationObserver(() => { refresh(); if (!pop.hidden) build(); }).observe(sel, { childList: true, subtree: true, characterData: true, attributes: true });
+    Object.defineProperty(sel, "value", { configurable: true, get() { return VALUE.get.call(this); }, set(v) { VALUE.set.call(this, v); refresh(); } });
+    sel.addEventListener("change", refresh);
+    const lab = sel.closest("label");
+    if (lab) lab.addEventListener("click", (e) => { if (e.target === lab || e.target.tagName === "SPAN" && !e.target.closest(".fsel")) { e.preventDefault(); btn.focus(); } });
+    refresh();
+  }
+  document.addEventListener("mousedown", (e) => { if (fselOpen && !e.target.closest(".fsel.open")) fselOpen(false); });
+  window.addEventListener("resize", () => { if (fselOpen) fselOpen(false); });
+
   // ---------- Boot ----------
   applyTheme((window.SCI && SCI.theme) || "system");
   applyLang(state.lang);
   refreshSettings();
   loadPapers();
   loadDomains();
+  fancySelect($("#srchMonths"), { icon: "🕒", cls: "months-sel" });
+  fancySelect($("#domOne"), { search: true, cls: "wide" });
+  ["#libSort", "#histKind", "#tblLang"].forEach(id => fancySelect($(id)));
   api("/api/sci/prefs").then(pr => {
     if (pr.split) applySplit(pr.split);
     setPdfHidden(!!pr.pdf_hidden, false);
