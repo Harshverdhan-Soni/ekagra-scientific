@@ -1,25 +1,45 @@
-/* ekagra. Scientific — app shell.
+/* ekagra. Scientific — app shell + papers.
    Shares ekagra's settings (/api/settings), interface language (/api/uilang) and theme (/api/theme). */
 (() => {
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-  const state = { lang: (window.SCI && SCI.ui) || "en", settings: null };
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const state = { lang: (window.SCI && SCI.ui) || "en", settings: null, papers: [], view: "home",
+                  paper: null, pages: [], page: 1, lastAdd: null };
 
   const PROVIDER_NAMES = { gemini: "Gemini", groq: "Groq", ollama: "Ollama (local)", anthropic: "Claude" };
+  const ARXIV_LIKE = /arxiv\.org\/(abs|pdf|html)\/|^\s*(arxiv:\s*)?(\d{4}\.\d{4,5}(v\d+)?|[a-z-]+(\.[A-Za-z]{2})?\/\d{7}(v\d+)?)\s*$/i;
 
   // ---------- API ----------
-  async function api(url, body) {
-    const opt = body === undefined ? {} :
-      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  async function api(url, body, method) {
+    const opt = body === undefined ? { method: method || "GET" } :
+      { method: method || "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
     const r = await fetch(url, opt);
     if (!r.ok) throw new Error(`${r.status}`);
     return r.json();
+  }
+  // Read an NDJSON event stream, calling onEvent for each line.
+  async function readEvents(resp, onEvent) {
+    if (!resp.ok || !resp.body) throw new Error(`${resp.status}`);
+    const reader = resp.body.getReader(), dec = new TextDecoder();
+    let buf = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+        if (line) onEvent(JSON.parse(line));
+      }
+    }
+    if (buf.trim()) onEvent(JSON.parse(buf));
   }
 
   // ---------- i18n ----------
   const t = (key, vars) => {
     let s = (I18N[state.lang] && I18N[state.lang][key]) || I18N.en[key] || key;
-    if (vars) for (const k in vars) s = s.replace(`{${k}}`, vars[k]);
+    if (vars) for (const k in vars) s = s.split(`{${k}}`).join(vars[k]);
     return s;
   };
   function applyLang(lang) {
@@ -28,10 +48,13 @@
     root.lang = state.lang; root.dataset.ui = state.lang;
     $$("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n, { y: el.dataset.year || new Date().getFullYear() }); });
     $$("[data-i18n-ph]").forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
+    $$("[data-i18n-title]").forEach(el => { el.title = t(el.dataset.i18nTitle); el.setAttribute("aria-label", el.title); });
     $("#langBtn").textContent = state.lang === "hi" ? "English" : "हिंदी";
     document.title = state.lang === "hi" ? "एकाग्र. वैज्ञानिक" : "ekagra. Scientific";
     applyTheme(root.dataset.theme || "system");
     renderAiChip();
+    renderPapers();
+    if (state.paper) renderPaperHead();
   }
   $("#langBtn").addEventListener("click", () => {
     applyLang(state.lang === "hi" ? "en" : "hi");
@@ -89,23 +112,225 @@
 
   // ---------- Views ----------
   function showView(name) {
-    $$(".tab").forEach(b => b.classList.toggle("active", b.dataset.view === name));
+    state.view = name;
+    const tab = name === "paper" ? "papers" : name;
+    $$(".tab").forEach(b => b.classList.toggle("active", b.dataset.view === tab));
     $$("section.view").forEach(s => { s.hidden = s.dataset.view !== name; });
+    if (name !== "paper") $("#pdfFrame").removeAttribute("src");
     window.scrollTo({ top: 0 });
   }
   $$(".tab").forEach(b => b.addEventListener("click", () => showView(b.dataset.view)));
+  $("#seeAll").addEventListener("click", () => showView("papers"));
 
-  // ---------- Hero actions (wired in later steps) ----------
+  // ---------- Modals ----------
+  const scrim = $("#scrim");
+  let openModal = null;
+  function showModal(m) { if (openModal) openModal.hidden = true; openModal = m; scrim.hidden = false; m.hidden = false; }
+  function hideModal() { if (openModal) openModal.hidden = true; openModal = null; scrim.hidden = true; }
+  scrim.addEventListener("click", () => { if (openModal && openModal.id !== "addModal") hideModal(); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && openModal && !(openModal.id === "addModal" && $("#addFoot").hidden)) hideModal();
+  });
+  $$("[data-close]").forEach(b => b.addEventListener("click", hideModal));
+
+  // ---------- Papers list ----------
+  function authorsShort(a) {
+    if (!a || !a.length) return "";
+    return a.length > 3 ? `${a.slice(0, 3).join(", ")} ${t("paper.etal")}` : a.join(", ");
+  }
+  function srcBadge(p) {
+    if (p.arxiv_id) return `<span class="src arxiv">arXiv ${esc(p.arxiv_id)}${esc(p.arxiv_version || "")}</span>`;
+    if (p.doi) return `<span class="src">DOI</span>`;
+    return `<span class="src">PDF</span>`;
+  }
+  function cardHTML(p) {
+    const bits = [p.year, t("paper.nPages", { n: p.pages })].filter(Boolean).join(" · ");
+    return `<article class="pcard" tabindex="0" data-id="${p.id}">
+      <div class="pc-top">${srcBadge(p)}${p.scanned ? `<span class="src scan">${esc(t("paper.scannedTag"))}</span>` : ""}</div>
+      <h3>${esc(p.title || t("paper.untitled"))}</h3>
+      <p class="au">${esc(authorsShort(p.authors))}</p>
+      <p class="pm">${esc(bits)}</p>
+      <button class="del" data-del="${p.id}" title="${esc(t("paper.delete"))}" aria-label="${esc(t("paper.delete"))}">×</button>
+    </article>`;
+  }
+  function renderPapers() {
+    const ps = state.papers;
+    $("#paperGrid").innerHTML = ps.map(cardHTML).join("");
+    $("#homePapers").innerHTML = ps.slice(0, 6).map(cardHTML).join("");
+    $("#papersEmpty").hidden = ps.length > 0;
+    $("#libraryEmpty").hidden = ps.length > 0;
+    $("#seeAll").hidden = ps.length <= 6;
+    $("#paperCount").textContent = ps.length ? t("papers.count", { n: ps.length }) : "";
+    $("#paperCount").hidden = !ps.length;
+  }
+  async function loadPapers() {
+    try { state.papers = (await api("/api/sci/papers")).papers || []; } catch { state.papers = []; }
+    renderPapers();
+  }
+  function onGridClick(e) {
+    const del = e.target.closest("[data-del]");
+    if (del) { e.stopPropagation(); deletePaper(del.dataset.del); return; }
+    const card = e.target.closest(".pcard");
+    if (card) openPaper(card.dataset.id);
+  }
+  ["#paperGrid", "#homePapers"].forEach(sel => {
+    $(sel).addEventListener("click", onGridClick);
+    $(sel).addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.classList.contains("pcard")) openPaper(e.target.dataset.id); });
+  });
+  async function deletePaper(id) {
+    const p = state.papers.find(x => x.id === id) || state.paper;
+    if (!confirm(t("paper.confirmDelete", { t: (p && p.title) || "" }))) return;
+    try {
+      await api(`/api/sci/papers/${id}`, undefined, "DELETE");
+      toast(t("paper.deleted"));
+      if (state.paper && state.paper.id === id) { state.paper = null; showView("papers"); }
+      loadPapers();
+    } catch { toast(t("toast.genericFail")); }
+  }
+
+  // ---------- One paper: PDF + text by page ----------
+  async function openPaper(id) {
+    let d;
+    try { d = await api(`/api/sci/papers/${id}`); } catch { toast(t("toast.genericFail")); return; }
+    state.paper = d.paper; state.pages = d.pages || []; state.page = 1;
+    renderPaperHead();
+    $("#pgSel").innerHTML = state.pages.map((_, i) => `<option value="${i + 1}">${i + 1}</option>`).join("");
+    $("#pgCount").textContent = state.pages.length;
+    showView("paper");
+    showPage(1, true);
+  }
+  function renderPaperHead() {
+    const p = state.paper;
+    $("#pTitle").textContent = p.title || t("paper.untitled");
+    const bits = [authorsShort(p.authors), p.venue, p.year, t("paper.nPages", { n: p.pages })].filter(Boolean).map(esc);
+    $("#pMeta").innerHTML = srcBadge(p) + bits.join(" · ");
+    $("#pAbstract").textContent = p.abstract || "";
+    $("#pAbsBox").hidden = !p.abstract;
+    $("#pScanned").hidden = !p.scanned;
+    $("#pOpenPdf").href = `/api/sci/papers/${p.id}/pdf`;
+  }
+  function pdfSrc(n) { return `/api/sci/papers/${state.paper.id}/pdf?p=${n}#page=${n}`; }
+  function showPage(n, jumpPdf) {
+    const total = state.pages.length;
+    if (!total) { $("#pgText").innerHTML = `<p class="nopage">${esc(t("paper.noText"))}</p>`; if (jumpPdf) $("#pdfFrame").src = pdfSrc(1); return; }
+    n = Math.min(Math.max(1, n), total);
+    state.page = n;
+    $("#pgSel").value = String(n);
+    const txt = state.pages[n - 1];
+    $("#pgText").innerHTML = txt ? esc(txt) : `<p class="nopage">${esc(t("paper.noTextPage"))}</p>`;
+    $("#pgText").scrollTop = 0;
+    $("#pgPrev").disabled = n <= 1; $("#pgNext").disabled = n >= total;
+    if (jumpPdf) $("#pdfFrame").src = pdfSrc(n);
+  }
+  $("#pgSel").addEventListener("change", (e) => showPage(+e.target.value, false));
+  $("#pgPrev").addEventListener("click", () => showPage(state.page - 1, false));
+  $("#pgNext").addEventListener("click", () => showPage(state.page + 1, false));
+  $("#pgShow").addEventListener("click", () => showPage(state.page, true));
+  $("#paperBack").addEventListener("click", () => showView("papers"));
+  $("#pDelete").addEventListener("click", () => state.paper && deletePaper(state.paper.id));
+  window.sciShowPage = (n) => showPage(n, true);   // used by page links in later steps
+
+  // ---------- Adding a paper (upload or arXiv), with progress ----------
+  const STEPS = { upload: ["extract", "meta", "save"], arxiv: ["fetch", "download", "extract", "save"] };
+  function startAdd(kind, label) {
+    $("#addName").textContent = label;
+    $("#addSteps").innerHTML = STEPS[kind].map(s => `<li data-step="${s}">${esc(t("step." + s))}</li>`).join("");
+    $("#addError").hidden = true; $("#addFoot").hidden = true;
+    showModal($("#addModal"));
+  }
+  function markStep(step) {
+    let seen = false;
+    $$("#addSteps li").forEach(li => {
+      if (li.dataset.step === step) { li.className = "doing"; seen = true; }
+      else if (!seen) li.className = "done";
+    });
+  }
+  function failAdd(msg) {
+    const cur = $("#addSteps li.doing");
+    if (cur) cur.className = "fail";
+    $("#addError").textContent = msg; $("#addError").hidden = false;
+    $("#addFoot").hidden = false;
+  }
+  async function runAdd(kind, label, request) {
+    state.lastAdd = { kind, label, request };
+    startAdd(kind, label);
+    let finished = false;
+    try {
+      const resp = await request();
+      await readEvents(resp, (ev) => {
+        if (ev.type === "step") markStep(ev.step);
+        else if (ev.type === "error") {
+          finished = true;
+          const hi = state.lang === "hi" && I18N.hi["err." + ev.code];
+          failAdd(hi ? t("err." + ev.code) : (ev.message || t("toast.genericFail")));
+        }
+        else if (ev.type === "done") {
+          finished = true;
+          $$("#addSteps li").forEach(li => li.className = "done");
+          setTimeout(async () => {
+            hideModal();
+            toast(ev.paper.existed ? t("add.existed") : t("add.added"));
+            await loadPapers();
+            openPaper(ev.paper.id);
+          }, 350);
+        }
+      });
+      if (!finished) failAdd(t("add.stopped"));
+    } catch {
+      failAdd(t("add.serverFail"));
+    }
+  }
+  $("#addRetry").addEventListener("click", () => { const a = state.lastAdd; if (a) runAdd(a.kind, a.label, a.request); });
+
+  function uploadFile(file) {
+    if (!file) return;
+    if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") { toast(t("add.notPdf")); return; }
+    if (file.size > 80 * 1024 * 1024) { toast(t("add.tooBig")); return; }
+    runAdd("upload", file.name, () => {
+      const fd = new FormData(); fd.append("file", file, file.name);
+      return fetch("/api/sci/papers/upload", { method: "POST", body: fd });
+    });
+  }
+  function openArxiv(link) {
+    link = (link || "").trim();
+    if (!link) { toast(t("ax.empty")); return; }
+    runAdd("arxiv", link, () => fetch("/api/sci/papers/arxiv", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ link }) }));
+  }
+
+  // buttons
+  const pickPdf = () => $("#pdfInput").click();
+  $("#uploadBtn").addEventListener("click", pickPdf);
+  $("#pdfInput").addEventListener("change", (e) => { uploadFile(e.target.files[0]); e.target.value = ""; });
+  const askArxiv = () => { $("#arxivInput").value = ""; showModal($("#arxivModal")); setTimeout(() => $("#arxivInput").focus(), 30); };
+  $("#arxivBtn").addEventListener("click", askArxiv);
+  $$("[data-act]").forEach(b => b.addEventListener("click", () => (b.dataset.act === "upload" ? pickPdf() : askArxiv())));
+  $("#arxivForm").addEventListener("submit", (e) => { e.preventDefault(); openArxiv($("#arxivInput").value); });
+  $("#arxivGo").addEventListener("click", () => openArxiv($("#arxivInput").value));
+
+  // hero search: an arXiv link or ID opens that paper; topic search comes in step 5
   $("#heroSearch").addEventListener("submit", (e) => {
     e.preventDefault();
-    toast($("#heroQuery").value.trim() ? t("toast.searchSoon") : t("toast.enterQuery"));
+    const q = $("#heroQuery").value.trim();
+    if (!q) { toast(t("toast.enterQuery")); return; }
+    if (ARXIV_LIKE.test(q)) { openArxiv(q); return; }
+    toast(t("toast.searchSoon"));
   });
-  $("#uploadBtn").addEventListener("click", () => $("#pdfInput").click());
-  $("#pdfInput").addEventListener("change", (e) => { if (e.target.files.length) toast(t("toast.uploadSoon")); e.target.value = ""; });
-  $("#arxivBtn").addEventListener("click", () => toast(t("toast.arxivSoon")));
+
+  // drag and drop a PDF anywhere
+  let dragDepth = 0;
+  const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
+  window.addEventListener("dragenter", (e) => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth++; $("#dropZone").hidden = false; });
+  window.addEventListener("dragover", (e) => { if (hasFiles(e)) e.preventDefault(); });
+  window.addEventListener("dragleave", () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) $("#dropZone").hidden = true; });
+  window.addEventListener("drop", (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault(); dragDepth = 0; $("#dropZone").hidden = true;
+    uploadFile(e.dataTransfer.files[0]);
+  });
 
   // ---------- Settings (one .env shared with ekagra) ----------
-  const modal = $("#settingsModal"), scrim = $("#scrim"), form = $("#settingsForm");
+  const modal = $("#settingsModal"), form = $("#settingsForm");
   const SCI_FIELDS = ["SEMANTIC_SCHOLAR_API_KEY", "UNPAYWALL_EMAIL"];
   async function openSettings() {
     const s = await refreshSettings();
@@ -125,15 +350,12 @@
     form.SEMANTIC_SCHOLAR_API_KEY.value = "";
     form.SEMANTIC_SCHOLAR_API_KEY.placeholder = sci.SEMANTIC_SCHOLAR_API_KEY && sci.SEMANTIC_SCHOLAR_API_KEY.set ? sci.SEMANTIC_SCHOLAR_API_KEY.value : "";
     form.UNPAYWALL_EMAIL.value = (sci.UNPAYWALL_EMAIL && sci.UNPAYWALL_EMAIL.value) || "";
-    scrim.hidden = false; modal.hidden = false;
+    showModal(modal);
     setTimeout(() => form.provider.focus(), 30);
   }
-  function closeSettings() { modal.hidden = true; scrim.hidden = true; }
   $("#settingsBtn").addEventListener("click", openSettings);
-  $("#settingsClose").addEventListener("click", closeSettings);
-  $("#settingsCancel").addEventListener("click", closeSettings);
-  scrim.addEventListener("click", closeSettings);
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !modal.hidden) closeSettings(); });
+  $("#settingsClose").addEventListener("click", hideModal);
+  $("#settingsCancel").addEventListener("click", hideModal);
   form.addEventListener("submit", (e) => { e.preventDefault(); saveSettings(); });
   $("#settingsSave").addEventListener("click", saveSettings);
   $("#keysGuide").addEventListener("click", async (e) => {
@@ -154,7 +376,7 @@
       await api("/api/sci/settings", sci);
       state.settings = s; renderAiChip();
       if (s.save_error) { toast(s.save_error, 7000); return; }
-      closeSettings();
+      hideModal();
       toast(t("toast.saved"));
     } catch { toast(t("toast.saveFail")); }
   }
@@ -163,4 +385,5 @@
   applyTheme((window.SCI && SCI.theme) || "system");
   applyLang(state.lang);
   refreshSettings();
+  loadPapers();
 })();

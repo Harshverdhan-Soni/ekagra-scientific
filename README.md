@@ -7,7 +7,7 @@ interface language (English / हिंदी) and theme.
 | Mode | What it is for |
 |---|---|
 | **ekagra.** | *Study, not scroll.* Learn a topic from the single best YouTube video, with notes you can read instead, roadmaps, explanations and books (PDF). Everything below under "ekagra mode". |
-| **ekagra. *Scientific*** | *Read papers with focus.* A research-paper companion: Paper Roadmap, paper notes and Q&A with page links, paper + talk search, research library with BibTeX. **In development:** Phase 1, step 1 (app shell) is done. Plan: [`docs/project-brief.md`](docs/project-brief.md). |
+| **ekagra. *Scientific*** | *Read papers with focus.* A research-paper companion: Paper Roadmap, paper notes and Q&A with page links, paper + talk search, research library with BibTeX. **In development:** Phase 1, steps 1–2 are done (app shell; adding papers and reading them page by page). Plan: [`docs/project-brief.md`](docs/project-brief.md). |
 
 > This repo carries ekagra v6.8 as its base. The standalone ekagra app (its own repo) keeps working on
 > its own; this app installs separately, with its own "ekagra. Scientific" shortcut and taskbar icon.
@@ -96,7 +96,22 @@ Developer mode: `python app.py`, then open http://127.0.0.1:5000
 
 ## ekagra. *Scientific* mode
 
-Open it with the **Scientific** switch in the header. Extra settings (in ⚙, under *Paper sources*):
+Open it with the **Scientific** switch in the header.
+
+**Add a paper** in any of these ways:
+- **Upload a PDF** (button on Home or Papers), or drop a PDF anywhere on the window.
+- **Open an arXiv link**: paste a link (`https://arxiv.org/abs/1706.03762`, `/pdf/...`) or an ID (`1706.03762`, `1706.03762v7`,
+  `hep-th/9901001`) in the dialog or straight into the search box.
+
+The paper is saved on this computer with its text, page by page. Its title, authors, year and abstract come from arXiv
+(arXiv links, or uploaded PDFs carrying an arXiv stamp), from Crossref (a DOI on the first page), or else from the PDF itself.
+Open a paper to see the PDF beside its extracted text; **Show in PDF** jumps the PDF to the page you are reading.
+Scanned PDFs with no text layer are flagged (OCR comes later).
+
+Saved papers live in `cache/sci/papers/<id>/` (`paper.pdf`, `pages.json`, `meta.json`) and are listed in
+`cache/sci/papers.json`. Like the rest of `cache/`, they are never committed.
+
+ Extra settings (in ⚙, under *Paper sources*):
 an optional Semantic Scholar key and an e-mail address for Unpaywall. arXiv, OpenAlex and Crossref need
 no key. The *Paper sources guide* link in Settings explains each one.
 
@@ -109,6 +124,7 @@ its APIs under `/api/sci/`, and its own templates, styles, scripts, fonts and ic
 | `/` | opens the last-used mode (`APP_MODE` in `.env`) |
 | `/ekagra` | ekagra mode |
 | `/scientific/` | Scientific mode · `/scientific/setup` paper-sources guide |
+| `/api/sci/papers` | list · `POST /upload` (PDF) · `POST /arxiv` (link) · `GET/DELETE /<id>` · `GET /<id>/pdf` |
 
 ---
 
