@@ -617,3 +617,34 @@ Object.assign(I18N.hi, {
   "card.lib.d": "प्रोजेक्ट, पढ़ने की स्थिति, टैग और आपके अपने नोट्स, प्रकाशक, arXiv या पेपर से BibTeX निर्यात के साथ।",
   "card.go.papers": "अपने पेपर खोलें →", "card.go.search": "खोज पर जाएँ →", "card.go.library": "लाइब्रेरी खोलें →"
 });
+
+Object.assign(I18N.en, {
+  "zot.open": "Import from Zotero", "zot.title": "Import from Zotero",
+  "zot.how1": "In Zotero, right-click a collection (or File → Export Library…) and choose Export.",
+  "zot.how2": "Pick the BibTeX format (RIS and CSL JSON work too). PDFs stored by Zotero on this computer are picked up automatically.",
+  "zot.how3": "On another computer, tick “Export Files”, zip the exported folder and choose the .zip here.",
+  "zot.choose": "Choose the exported file (or drop it here)", "zot.reading": "Reading the file…",
+  "zot.found": "{n} references found.", "zot.sFile": "{n} with PDFs from Zotero", "zot.sHave": "{n} already in your papers", "zot.sNone": "{n} without a PDF",
+  "zot.project": "Put them in the project", "zot.useTags": "Use Zotero tags", "zot.useNotes": "Use Zotero notes",
+  "zot.online": "Find free PDFs online (arXiv, Unpaywall) for items without one", "zot.all": "Select all",
+  "zot.src.file": "PDF from Zotero", "zot.src.arxiv": "from arXiv", "zot.src.doi": "free PDF by DOI, if one exists", "zot.src.none": "no PDF",
+  "zot.src.have": "Already in your papers: it is added to the project", "zot.inLib": "in your papers",
+  "zot.go": "Import {n}", "zot.other": "Choose another file", "zot.done": "Done", "zot.working": "adding…",
+  "zot.st.added": "added", "zot.st.exists": "already in your papers: added to the project", "zot.st.skipped": "skipped", "zot.st.failed": "could not be added",
+  "zot.progress": "{a} of {b} done", "zot.summary": "Finished: {a} added, {b} were already there, {c} skipped, {d} failed."
+});
+Object.assign(I18N.hi, {
+  "zot.open": "Zotero से आयात", "zot.title": "Zotero से आयात",
+  "zot.how1": "Zotero में किसी collection पर राइट-क्लिक करें (या File → Export Library…) और Export चुनें।",
+  "zot.how2": "BibTeX फ़ॉर्मेट चुनें (RIS और CSL JSON भी चलते हैं)। इस कंप्यूटर पर Zotero में रखी PDF अपने आप ली जाती हैं।",
+  "zot.how3": "दूसरे कंप्यूटर पर “Export Files” चुनें, निर्यात फ़ोल्डर को zip करें और वह .zip यहाँ चुनें।",
+  "zot.choose": "निर्यात फ़ाइल चुनें (या यहाँ छोड़ें)", "zot.reading": "फ़ाइल पढ़ी जा रही है…",
+  "zot.found": "{n} संदर्भ मिले।", "zot.sFile": "{n} Zotero की PDF के साथ", "zot.sHave": "{n} पहले से आपके पेपरों में", "zot.sNone": "{n} बिना PDF",
+  "zot.project": "इन्हें इस प्रोजेक्ट में रखें", "zot.useTags": "Zotero टैग उपयोग करें", "zot.useNotes": "Zotero नोट्स उपयोग करें",
+  "zot.online": "जिनकी PDF नहीं है उनके लिए मुफ़्त PDF ऑनलाइन खोजें (arXiv, Unpaywall)", "zot.all": "सभी चुनें",
+  "zot.src.file": "Zotero की PDF", "zot.src.arxiv": "arXiv से", "zot.src.doi": "DOI से मुफ़्त PDF, यदि उपलब्ध", "zot.src.none": "PDF नहीं",
+  "zot.src.have": "पहले से आपके पेपरों में: प्रोजेक्ट में जोड़ा जाएगा", "zot.inLib": "आपके पेपरों में",
+  "zot.go": "{n} आयात करें", "zot.other": "दूसरी फ़ाइल चुनें", "zot.done": "हो गया", "zot.working": "जोड़ा जा रहा है…",
+  "zot.st.added": "जोड़ा गया", "zot.st.exists": "पहले से था: प्रोजेक्ट में जोड़ा गया", "zot.st.skipped": "छोड़ा गया", "zot.st.failed": "जोड़ा नहीं जा सका",
+  "zot.progress": "{b} में से {a} पूरे", "zot.summary": "पूरा: {a} जोड़े गए, {b} पहले से थे, {c} छोड़े गए, {d} विफल।"
+});

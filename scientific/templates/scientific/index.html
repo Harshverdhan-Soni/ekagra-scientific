@@ -269,6 +269,7 @@
         <aside class="lib-side">
           <button class="lf on" data-lf="all"><span data-i18n="lib.all">All papers</span><span class="n" id="lfAll"></span></button>
           <button class="lf" data-lf="unfiled"><span data-i18n="lib.unfiled">Not in a project</span><span class="n" id="lfUnfiled"></span></button>
+          <button class="btn-ghost small zot-btn" id="zotOpen">⇪ <span data-i18n="zot.open">Import from Zotero</span></button>
           <div class="ls-h"><span data-i18n="lib.projects">Projects</span><button class="btn-link small" id="prNew">+ <span data-i18n="lib.newProject">New</span></button></div>
           <div id="prList"></div>
           <div class="ls-h"><span data-i18n="lib.status">Reading status</span></div>
@@ -384,6 +385,25 @@
     <p class="hint small" id="prHint" hidden></p>
   </form>
   <div class="modal-foot"><button class="btn-ghost" data-close data-i18n="set.cancel">Cancel</button><button class="btn-primary" id="prSave" data-i18n="lib.save">Save</button></div>
+</div>
+
+<!-- Library: Zotero import -->
+<div class="modal wide" id="zotModal" role="dialog" aria-modal="true" aria-labelledby="zotTitle" hidden>
+  <div class="modal-head"><h2 id="zotTitle" data-i18n="zot.title">Import from Zotero</h2><button class="icon-btn" data-close aria-label="Close">✕</button></div>
+  <div class="modal-body" id="zotBody">
+    <div id="zotPick">
+      <ol class="zot-how">
+        <li data-i18n="zot.how1">In Zotero, right-click a collection (or File → Export Library…) and choose Export.</li>
+        <li data-i18n="zot.how2">Pick the BibTeX format (RIS and CSL JSON work too). PDFs stored by Zotero on this computer are picked up automatically.</li>
+        <li data-i18n="zot.how3">On another computer, tick “Export Files”, zip the exported folder and choose the .zip here.</li>
+      </ol>
+      <label class="zot-drop" id="zotDrop"><input type="file" id="zotFile" accept=".bib,.ris,.json,.zip" hidden>
+        <span class="zd-ic" aria-hidden="true">⇪</span><b data-i18n="zot.choose">Choose the exported file</b><small>.bib · .ris · .json · .zip</small></label>
+    </div>
+    <div id="zotPreview" hidden></div>
+    <div id="zotRun" hidden></div>
+  </div>
+  <div class="modal-foot" id="zotFoot" hidden></div>
 </div>
 
 <!-- Library: BibTeX preview -->

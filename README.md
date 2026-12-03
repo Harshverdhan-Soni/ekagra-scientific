@@ -166,6 +166,13 @@ when the paper has a DOI (asked once and kept), a proper arXiv entry for preprin
 paper's details (marked so you can check it). Citation keys are unique (e.g. `pearce2022asleep`). Stored in
 `cache/sci/library.json` (separate from ekagra's `library.json` of books; both are git-ignored).
 
+**Zotero import (Library → Import from Zotero).** In Zotero, export a collection or your library as BibTeX (RIS and
+CSL JSON also work). PDFs Zotero keeps on this computer are read straight from its storage; from another computer,
+export with *Export Files* ticked and choose the zipped folder. Preview the references (which have a PDF, which are
+already in your papers), choose a project, and import: Zotero's titles, authors, tags and notes are kept; items
+without a PDF can be fetched from arXiv or as free open-access PDFs; papers you already have are just added to the
+project, never duplicated.
+
 **Saved comparisons (Library).** Every comparison table and two-paper comparison map is kept on this computer
 (`cache/sci/tables/`, `cache/sci/compare/`) with no expiry, and listed in **Library → Saved comparisons**. Filter by
 title or focus, open one any time (no internet needed), or delete it. Comparing the same papers with the same focus

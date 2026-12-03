@@ -14,7 +14,7 @@ from pathlib import Path
 
 from flask import Blueprint, Response, abort, jsonify, render_template, request, send_file, stream_with_context
 
-from . import library, papers, qa, roadmap, s2, search, table, videos
+from . import library, papers, qa, roadmap, s2, search, table, videos, zotero
 
 SCI_VERSION = "0.10"
 
@@ -1409,6 +1409,112 @@ def library_bibtex():
         return jsonify(bibtex=text, counts=counts, n=len(metas))
     return Response(text, mimetype="application/x-bibtex; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="{name}.bib"'})
+
+
+# --------------------------------------------------------------------------- Zotero import
+_IMPORTS: dict[str, dict] = {}
+
+
+@api.post("/import/parse")
+def import_parse():
+    f = request.files.get("file")
+    if not f:
+        return jsonify(error="No file received."), 400
+    data = f.read(papers.MAX_PDF_BYTES + 1)
+    if len(data) > papers.MAX_PDF_BYTES:
+        return jsonify(error="This file is larger than 80 MB. Export without files, or zip a smaller collection."), 400
+    try:
+        entries, members = zotero.parse_upload(f.filename or "", data)
+    except zotero.ImportError_ as e:
+        return jsonify(error=str(e)), 400
+    st = _store()
+    rows = []
+    for i, e in enumerate(entries):
+        have = (st.find_doi(e["doi"]) if e["doi"] else None) or (st.find_arxiv(e["arxiv"]) if e["arxiv"] else None)
+        has_file = any(zotero.read_attachment(x, members) is not None for x in e["files"][:3])
+        src = "file" if has_file else "arxiv" if e["arxiv"] else "doi" if e["doi"] else "none"
+        rows.append({"i": i, "title": e["title"], "authors": e["authors"][:4], "n_authors": len(e["authors"]), "year": e["year"],
+                     "venue": e["venue"], "doi": e["doi"], "arxiv": e["arxiv"], "tags": e["tags"], "note": bool(e["note"]),
+                     "src": src, "have": have["id"] if have else ""})
+    for k in [k for k, v in _IMPORTS.items() if time.time() - v["at"] > 3600]:
+        _IMPORTS.pop(k, None)
+    tok = __import__("secrets").token_hex(8)
+    _IMPORTS[tok] = {"entries": entries, "members": members, "at": time.time()}
+    stem = re.sub(r"\.(bib|ris|json|zip)$", "", f.filename or "", flags=re.I).strip() or "Zotero"
+    return jsonify(token=tok, rows=rows, name=f"Zotero: {stem}"[:80])
+
+
+def import_events(tok: str, picks: list[int], project: str, use_tags: bool, use_notes: bool, online: bool):
+    job = _IMPORTS.get(tok)
+    if not job:
+        yield _ev("error", message="This import has expired. Choose the file again.")
+        return
+    st, lib, email = _store(), _lib(), _email()
+    prid = ""
+    if project:
+        d = lib.data()
+        pr = next((x for x in d["projects"] if x["name"].lower() == project.lower()), None)
+        prid = pr["id"] if pr else lib.add_project(project, "Imported from Zotero")["id"]
+    counts = {"added": 0, "exists": 0, "skipped": 0, "failed": 0}
+    for i in picks:
+        if not 0 <= i < len(job["entries"]):
+            continue
+        e = job["entries"][i]
+        yield _ev("item", i=i, state="working")
+        have = (st.find_doi(e["doi"]) if e["doi"] else None) or (st.find_arxiv(e["arxiv"]) if e["arxiv"] else None)
+        paper, msg = None, ""
+        if have:
+            paper, state = have, "exists"
+        else:
+            pdf = next((b for b in (zotero.read_attachment(x, job["members"]) for x in e["files"]) if b), None)
+            gen = None
+            if pdf:
+                gen = papers.upload_events(st, pdf, (re.sub(r"[^A-Za-z0-9 _.-]", "", e["title"])[:80] or "paper") + ".pdf", email)
+            elif e["arxiv"]:
+                gen = papers.arxiv_events(st, e["arxiv"], email)
+            elif online and e["doi"]:
+                gen = papers.link_events(st, {"doi": e["doi"], "title": e["title"], "authors": e["authors"], "year": e["year"],
+                                              "venue": e["venue"], "abstract": e["abstract"], "url": e["url"]}, email)
+            if gen is None:
+                state, msg = "skipped", ("No PDF in Zotero for this item." + ("" if online or not e["doi"] else " Tick “find free PDFs online” to look for one."))
+            else:
+                state = "failed"
+                for line in gen:
+                    ev = json.loads(line)
+                    if ev["type"] == "done":
+                        paper, state = ev["paper"], ("exists" if ev["paper"].get("existed") else "added")
+                    elif ev["type"] == "error":
+                        msg = ev.get("message", "")
+                if paper and state == "added":
+                    upd = {k: e[k] for k in ("title", "authors", "year", "venue", "abstract", "url") if e.get(k)}
+                    if e["doi"] and not paper.get("doi"):
+                        upd["doi"] = e["doi"]
+                    upd["meta_from"] = "Zotero"
+                    st.update(paper["id"], **upd)
+        if paper:
+            change = {}
+            if prid:
+                change["add_projects"] = [prid]
+            if use_tags and e["tags"]:
+                change["add_tags"] = e["tags"]
+            if use_notes and e["note"]:
+                old = lib.entry(paper["id"]).get("note", "")
+                if e["note"] not in old:
+                    change["note"] = (old + "\n\n" if old else "") + e["note"]
+            if change:
+                lib.update(paper["id"], **change)
+        counts[state] += 1
+        yield _ev("item", i=i, state=state, pid=paper["id"] if paper else "", msg=msg)
+    yield _ev("done", project=prid, **counts)
+
+
+@api.post("/import/run")
+def import_run():
+    b = request.get_json(force=True) or {}
+    picks = [int(x) for x in (b.get("picks") or []) if isinstance(x, int) or str(x).isdigit()][:1000]
+    project = " ".join(str(b.get("project") or "").split())[:80]
+    return _stream(import_events(str(b.get("token") or ""), picks, project, bool(b.get("tags", True)),
+                                 bool(b.get("notes", True)), bool(b.get("online", True))))
 
 
 def init_app(app, *, cfg, save_env, version, remember_mode, cache_dir, llm, busy_msg, provider,

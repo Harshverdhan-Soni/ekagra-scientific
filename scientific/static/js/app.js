@@ -1527,6 +1527,103 @@
     libUpdate(id, { status: s.value }).then(() => { renderLibrary(); renderPapers(); }).catch(er => toast(er.message));
   });
 
+  // ---------- Zotero import ----------
+  const zot = { tok: "", rows: [], name: "", busy: false };
+  const ZSRC = { file: "📎", arxiv: "arXiv", doi: "DOI", none: "—" };
+  function zotReset() {
+    zot.tok = ""; zot.rows = []; zot.busy = false;
+    $("#zotPick").hidden = false; $("#zotPreview").hidden = true; $("#zotRun").hidden = true; $("#zotFoot").hidden = true;
+    $("#zotFile").value = "";
+  }
+  $("#zotOpen").addEventListener("click", () => { zotReset(); showModal($("#zotModal")); });
+  $("#zotFile").addEventListener("change", (e) => { const f = e.target.files[0]; if (f) zotParse(f); });
+  const zd = $("#zotDrop");
+  ["dragover", "dragenter"].forEach(k => zd.addEventListener(k, (e) => { e.preventDefault(); e.stopPropagation(); zd.classList.add("over"); }));
+  ["dragleave", "drop"].forEach(k => zd.addEventListener(k, (e) => { e.preventDefault(); e.stopPropagation(); zd.classList.remove("over"); }));
+  zd.addEventListener("drop", (e) => { const f = e.dataTransfer.files[0]; if (f) zotParse(f); });
+  async function zotParse(file) {
+    $("#zotDrop").classList.add("busy"); $("#zotDrop b").textContent = t("zot.reading");
+    const fd = new FormData(); fd.append("file", file);
+    let d;
+    try {
+      const r = await fetch("/api/sci/import/parse", { method: "POST", body: fd });
+      d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || t("toast.genericFail"));
+    } catch (er) { toast(er.message, 6000); $("#zotDrop").classList.remove("busy"); $("#zotDrop b").textContent = t("zot.choose"); return; }
+    $("#zotDrop").classList.remove("busy"); $("#zotDrop b").textContent = t("zot.choose");
+    zot.tok = d.token; zot.rows = d.rows; zot.name = d.name;
+    zotPreview();
+  }
+  function zotPreview() {
+    const rows = zot.rows, can = (x) => !x.have && x.src !== "none";
+    const n = { file: 0, arxiv: 0, doi: 0, none: 0, have: 0 };
+    rows.forEach(x => { if (x.have) n.have++; else n[x.src]++; });
+    $("#zotPick").hidden = true; $("#zotPreview").hidden = false;
+    $("#zotPreview").innerHTML = `
+      <p class="zot-sum">${esc(t("zot.found", { n: rows.length }))} ${n.file ? `<span class="zs file">📎 ${esc(t("zot.sFile", { n: n.file }))}</span>` : ""}${n.arxiv ? `<span class="zs">arXiv ${n.arxiv}</span>` : ""}${n.doi ? `<span class="zs">DOI ${n.doi}</span>` : ""}${n.have ? `<span class="zs have">✓ ${esc(t("zot.sHave", { n: n.have }))}</span>` : ""}${n.none ? `<span class="zs none">${esc(t("zot.sNone", { n: n.none }))}</span>` : ""}</p>
+      <div class="zot-opts">
+        <label class="field"><span>${esc(t("zot.project"))}</span><input id="zotProject" value="${esc(zot.name)}" maxlength="80"></label>
+        <label class="ck"><input type="checkbox" id="zotTags" checked> ${esc(t("zot.useTags"))}</label>
+        <label class="ck"><input type="checkbox" id="zotNotes" checked> ${esc(t("zot.useNotes"))}</label>
+        <label class="ck"><input type="checkbox" id="zotOnline" checked> ${esc(t("zot.online"))}</label>
+      </div>
+      <div class="zot-list">
+        <label class="zr zr-all"><input type="checkbox" id="zotAll" checked> <b>${esc(t("zot.all"))}</b></label>
+        ${rows.map(x => `<label class="zr${x.have ? " have" : ""}"><input type="checkbox" data-zi="${x.i}" ${x.have || x.src !== "none" ? "checked" : ""}>
+          <span class="zr-main"><b>${esc(x.title || t("paper.untitled"))}</b>
+            <small>${esc([x.authors.join(", ") + (x.n_authors > 4 ? " " + t("paper.etal") : ""), x.venue, x.year].filter(Boolean).join(" · "))}</small></span>
+          <span class="zr-src ${x.have ? "have" : x.src}" title="${esc(t("zot.src." + (x.have ? "have" : x.src)))}">${x.have ? "✓ " + esc(t("zot.inLib")) : ZSRC[x.src] + " " + esc(t("zot.src." + x.src))}</span></label>`).join("")}
+      </div>`;
+    const sync = () => { const all = $$("[data-zi]"); $("#zotAll").checked = all.every(c => c.checked); zotFoot(); };
+    $$("[data-zi]").forEach(c => c.addEventListener("change", sync));
+    $("#zotAll").addEventListener("change", (e) => { $$("[data-zi]").forEach(c => { c.checked = e.target.checked; }); zotFoot(); });
+    sync();
+    void can;
+  }
+  function zotFoot() {
+    const n = $$("[data-zi]").filter(c => c.checked).length;
+    const f = $("#zotFoot"); f.hidden = false;
+    f.innerHTML = `<button class="btn-ghost" id="zotBack">${esc(t("zot.other"))}</button><button class="btn-primary" id="zotGo" ${n ? "" : "disabled"}>${esc(t("zot.go", { n }))}</button>`;
+    $("#zotBack").addEventListener("click", zotReset);
+    $("#zotGo").addEventListener("click", zotRun);
+  }
+  async function zotRun() {
+    const picks = $$("[data-zi]").filter(c => c.checked).map(c => +c.dataset.zi);
+    const body = { token: zot.tok, picks, project: $("#zotProject").value.trim(), tags: $("#zotTags").checked, notes: $("#zotNotes").checked, online: $("#zotOnline").checked };
+    zot.busy = true;
+    $("#zotPreview").hidden = true; $("#zotRun").hidden = false; $("#zotFoot").hidden = true;
+    const byI = Object.fromEntries(zot.rows.map(x => [x.i, x]));
+    $("#zotRun").innerHTML = `<div class="zot-prog"><div class="zp-bar"><span id="zpFill"></span></div><p class="hint small" id="zpText"></p></div>
+      <div class="zot-list run">${picks.map(i => `<div class="zr" data-zr="${i}"><span class="zr-st">·</span><span class="zr-main"><b>${esc(byI[i].title || t("paper.untitled"))}</b><small class="zr-msg"></small></span></div>`).join("")}</div>`;
+    let done = 0, final = null;
+    const ICON = { working: "⏳", added: "✓", exists: "↺", skipped: "–", failed: "✕" };
+    try {
+      const resp = await fetch("/api/sci/import/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      await readEvents(resp, (ev) => {
+        if (ev.type === "item") {
+          const row = $(`[data-zr="${ev.i}"]`); if (!row) return;
+          row.className = "zr " + ev.state;
+          row.querySelector(".zr-st").textContent = ICON[ev.state] || "·";
+          row.querySelector(".zr-msg").textContent = ev.state === "working" ? t("zot.working") : (ev.msg || t("zot.st." + ev.state));
+          if (ev.state === "working") row.scrollIntoView({ block: "nearest" });
+          else { done++; $("#zpFill").style.width = `${Math.round(done * 100 / picks.length)}%`; $("#zpText").textContent = t("zot.progress", { a: done, b: picks.length }); }
+        } else if (ev.type === "done") final = ev;
+        else if (ev.type === "error") toast(ev.message, 6000);
+      });
+    } catch { toast(t("add.serverFail")); }
+    zot.busy = false;
+    if (final) {
+      $("#zpText").textContent = t("zot.summary", { a: final.added, b: final.exists, c: final.skipped, d: final.failed });
+      await loadPapers();
+      if (final.project) { lf.kind = "project"; lf.id = final.project; lf.sel.clear(); }
+      if (state.view === "library") renderLibrary();
+    }
+    const f = $("#zotFoot"); f.hidden = false;
+    f.innerHTML = `<button class="btn-ghost" id="zotMore">${esc(t("zot.other"))}</button><button class="btn-primary" data-close>${esc(t("zot.done"))}</button>`;
+    $("#zotMore").addEventListener("click", zotReset);
+    f.querySelector("[data-close]").addEventListener("click", () => hideModal());
+  }
+
   // ---------- Saved comparisons (Library): every table and comparison map kept on this computer ----------
   const hist = { items: [], q: "", kind: "all" };
   async function loadHistory() {
