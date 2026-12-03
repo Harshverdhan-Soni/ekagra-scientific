@@ -1805,7 +1805,12 @@
     sel.dataset.fancy = "1";
     const wrap = document.createElement("div");
     wrap.className = "fsel" + (opts.cls ? " " + opts.cls : "");
-    sel.parentNode.insertBefore(wrap, sel); wrap.appendChild(sel); sel.classList.add("fsel-native"); sel.tabIndex = -1;
+    sel.parentNode.insertBefore(wrap, sel);
+    // The native select only holds the value. It moves out of its <label> into a hidden store, so a click on
+    // the label can never open the old list; the label now belongs to the new button.
+    let store = $("#fselStore");
+    if (!store) { store = document.createElement("div"); store.id = "fselStore"; store.hidden = true; document.body.appendChild(store); }
+    store.appendChild(sel); sel.classList.add("fsel-native"); sel.tabIndex = -1; sel.setAttribute("aria-hidden", "true");
     const btn = document.createElement("button");
     btn.type = "button"; btn.className = "fsel-btn"; btn.setAttribute("aria-haspopup", "listbox"); btn.setAttribute("aria-expanded", "false");
     wrap.appendChild(btn);
@@ -1889,8 +1894,12 @@
     new MutationObserver(() => { refresh(); if (!pop.hidden) build(); }).observe(sel, { childList: true, subtree: true, characterData: true, attributes: true });
     Object.defineProperty(sel, "value", { configurable: true, get() { return VALUE.get.call(this); }, set(v) { VALUE.set.call(this, v); refresh(); } });
     sel.addEventListener("change", refresh);
-    const lab = sel.closest("label");
-    if (lab) lab.addEventListener("click", (e) => { if (e.target === lab || e.target.tagName === "SPAN" && !e.target.closest(".fsel")) { e.preventDefault(); btn.focus(); } });
+    const lab = wrap.closest("label");
+    if (lab) lab.addEventListener("click", (e) => {   // the label text focuses the button; clicks in the list stay in it
+      if (e.target.closest(".fsel-btn")) return;
+      e.preventDefault();
+      if (!e.target.closest(".fsel")) btn.focus();
+    });
     refresh();
   }
   document.addEventListener("mousedown", (e) => { if (fselOpen && !e.target.closest(".fsel.open")) fselOpen(false); });
