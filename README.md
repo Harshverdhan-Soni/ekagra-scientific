@@ -138,6 +138,13 @@ are read in full; others from their abstract (marked). Numbers not found in the 
 it as a PDF (A4 landscape, maths and Hindi included; made with Edge or Chrome in the background, or through the
 print dialog's "Save as PDF" if neither is installed), an Excel file (.xlsx) or Markdown.
 
+**Semantic Scholar.** Topic searches also ask Semantic Scholar (good coverage of computer-science conference
+papers); the same paper from several sources is shown once. Every result then gets Semantic Scholar's one-line
+**TLDR** and its **influential citations** (papers that build on it, not just cite it) in one batched request, and a
+paper in your library shows them in About. Requests go one at a time (~1 per second), back off and retry when
+Semantic Scholar is busy, and are cached for 14 days in `cache/sci/s2/`. Works without a key (shared, often busy
+pool); add the free `SEMANTIC_SCHOLAR_API_KEY` in Settings for reliable speed. Data links back to semanticscholar.org.
+
 **Explainer videos.** Press **▶ Video** on a search result, or open a paper's **Video** tab. The app searches
 YouTube for the paper's title (and, if needed, its topic; each search uses about 1% of a key's free daily quota),
 then the AI checks every video against the paper's abstract and labels it honestly: 🎤 *Talk on this paper*,

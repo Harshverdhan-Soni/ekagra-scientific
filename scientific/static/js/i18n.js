@@ -501,3 +501,18 @@ Object.assign(I18N.hi, {
   "vs.generic": "पेपर के शीर्षक पढ़े नहीं जा सके, इसलिए सामान्य भाग (विधि, परिणाम…) उपयोग किए गए।",
   "vs.by": "{n} द्वारा · {d}", "vs.from": "कैप्शन: {l}", "vs.cut": "लंबा वीडियो: केवल पहला भाग पढ़ा गया"
 });
+
+Object.assign(I18N.en, {
+  "srch.sources": "Sources: OpenAlex (citations, field impact), arXiv (new preprints) and",
+  "s2.credit": "Semantic Scholar (TLDRs, influential citations).",
+  "s2.infl": "{n} influential", "s2.inflTip": "Influential citations (Semantic Scholar): papers that build on this one, not just mention it.",
+  "s2.tldrTip": "One-line summary written by Semantic Scholar's AI. Opens the paper on Semantic Scholar.",
+  "s2.tldr": "TLDR", "s2.inflRow": "Influential citations", "s2.inflOf": "{n} of {c} citations (Semantic Scholar)"
+});
+Object.assign(I18N.hi, {
+  "srch.sources": "स्रोत: OpenAlex (उद्धरण, क्षेत्र-प्रभाव), arXiv (नए प्रीप्रिंट) और",
+  "s2.credit": "Semantic Scholar (TLDR, प्रभावशाली उद्धरण)।",
+  "s2.infl": "{n} प्रभावशाली", "s2.inflTip": "प्रभावशाली उद्धरण (Semantic Scholar): वे पेपर जो इस पर आगे काम करते हैं, केवल उल्लेख नहीं करते।",
+  "s2.tldrTip": "Semantic Scholar के AI द्वारा लिखा एक पंक्ति का सारांश। पेपर Semantic Scholar पर खुलता है।",
+  "s2.tldr": "TLDR", "s2.inflRow": "प्रभावशाली उद्धरण", "s2.inflOf": "{c} में से {n} उद्धरण (Semantic Scholar)"
+});

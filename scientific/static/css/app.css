@@ -551,3 +551,9 @@ button.vs-row:hover{background:color-mix(in srgb,var(--research) 10%,transparent
 .vs-foot{margin:6px 0 0}
 .steps.small li{font-size:13px}
 .vs-head .btn-link{white-space:nowrap}.vs-head b{white-space:nowrap}
+/* Semantic Scholar */
+.tldr{margin:6px 0 0;font-size:13.5px;line-height:1.45;color:var(--ink)}
+.tldr a{font:700 11px/1 ui-monospace,Consolas,monospace;letter-spacing:.04em;color:#fff;background:#1857b6;border-radius:4px;padding:2px 5px;margin-right:4px;text-decoration:none;vertical-align:1px}
+.bdg.infl{color:#b45309;border-color:#b4530966}
+.s2src{font-size:12px;white-space:nowrap}
+.srch-foot a{color:inherit;text-decoration:underline}

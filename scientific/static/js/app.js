@@ -271,6 +271,8 @@
     row("about.published", esc(p.published ? fmtDate(p.published) : (p.year || "")));
     row("about.venue", esc(p.venue));
     if (p.branches && p.branches.length) row("about.branch", branchHTML(p.branches, true));
+    if (p.tldr) row("s2.tldr", `${esc(p.tldr)} <a class="s2src" href="https://www.semanticscholar.org/paper/${esc(p.s2)}?utm_source=api" target="_blank" rel="noopener">Semantic Scholar ↗</a>`);
+    if (p.infl !== undefined && p.infl !== null) row("s2.inflRow", esc(t("s2.inflOf", { n: fmtN(p.infl), c: fmtN(p.s2_cited || 0) })));
     if (p.arxiv_id) row("about.arxiv", link(`https://arxiv.org/abs/${p.arxiv_id}${p.arxiv_version || ""}`, `${p.arxiv_id}${p.arxiv_version || ""}`)
                                          + (p.category ? ` · ${esc(p.category)}` : ""));
     if (p.doi) row("about.doi", link(`https://doi.org/${p.doi}`, p.doi));
@@ -285,6 +287,18 @@
     if (sw) sw.addEventListener("click", () => { state.absOriginal = !state.absOriginal; renderAbout(); });
     ensureAbstract(p);
     ensureBranches(p);
+    ensureS2(p);
+  }
+  async function ensureS2(p) {
+    if (state.s2Tried === p.id || !(p.doi || p.arxiv_id)) return;
+    if (p.s2_checked && Date.now() / 1000 - p.s2_checked < 30 * 86400) return;
+    state.s2Tried = p.id;
+    try {
+      const d = await api(`/api/sci/papers/${p.id}/s2`, {});
+      if (!(state.paper && state.paper.id === p.id) || (!d.tldr && (d.infl === undefined || d.infl === null))) return;
+      Object.assign(state.paper, { tldr: d.tldr, infl: d.infl, s2: d.s2, s2_cited: d.s2_cited, s2_checked: Date.now() / 1000 });
+      renderAbout();
+    } catch { /* a bonus: never blocks */ }
   }
   async function ensureBranches(p) {
     if (p.branches_checked || (p.branches && p.branches.length) || state.brTried === p.id) return;
@@ -819,7 +833,7 @@
     } catch (e) { result = { error: e.name === "AbortError" ? t("rm.cancelled") : (e.message && isNaN(e.message) ? e.message : t("add.serverFail")) }; }
     sr.busy = false; sr.ctrl = null; $("#srchGo").disabled = false;
     st.innerHTML = "";
-    if (result && result.data) { sr.result = result.data; renderResults(); }
+    if (result && result.data) { sr.result = result.data; renderResults(); enrichS2(sr.result); }
     else { sr.result = null; st.innerHTML = `<p class="warn srch-err">${esc((result && result.error) || t("add.stopped"))}</p>`; }
   }
   const fmtN = (n) => (n ?? 0).toLocaleString(state.lang === "hi" ? "hi-IN" : "en-IN");
@@ -831,6 +845,7 @@
     if (x.top1) badges.push(`<span class="bdg top" title="${esc(t("srch.topTip"))}">${esc(t("srch.top1"))}</span>`);
     else if (x.top10) badges.push(`<span class="bdg top10" title="${esc(t("srch.topTip"))}">${esc(t("srch.top10"))}</span>`);
     if (x.type === "preprint" || (x.arxiv && x.src.length === 1)) badges.push(`<span class="bdg">${esc(t("srch.preprint"))}</span>`);
+    if (x.infl) badges.push(`<span class="bdg infl" title="${esc(t("s2.inflTip"))}">★ ${esc(t("s2.infl", { n: fmtN(x.infl) }))}</span>`);
     if (x.arxiv) badges.push(`<span class="bdg ax">arXiv</span>`);
     if (x.oa || x.pdf) badges.push(`<span class="bdg oa">${esc(t("srch.oa"))}</span>`);
     const canAdd = x.arxiv || x.pdf || x.doi;
@@ -843,9 +858,27 @@
       <div class="bdgs">${badges.join("")}</div>
       ${branchHTML(x.branches)}
       ${x.how ? `<p class="how"><b>${esc(t("srch.how"))}</b> ${esc(x.how)}</p>` : ""}
+      ${x.tldr ? `<p class="tldr"><a href="https://www.semanticscholar.org/paper/${esc(x.s2)}?utm_source=api" target="_blank" rel="noopener" title="${esc(t("s2.tldrTip"))}">TLDR</a> ${esc(x.tldr)}</p>` : ""}
       ${x.abstract ? `<details><summary>${esc(t("paper.abstract"))}</summary><p>${esc(x.abstract)}</p></details>` : ""}
       <div class="rc-acts">${act}${cmpBtn("s:" + x.key, `${list}:${i}`)}<button class="btn-ghost small" data-vid="${list}:${i}">▶ ${esc(t("vid.btn"))}</button><a class="btn-ghost small" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(t("srch.page"))} ↗</a></div>
     </article>`;
+  }
+  // Semantic Scholar: one batched request adds TLDRs and influential citations to the results shown
+  async function enrichS2(res) {
+    const all = [...(res.latest || []), ...(res.impact || [])].filter(x => !x.s2done && (x.doi || x.arxiv || x.s2));
+    if (!all.length) return;
+    let d;
+    try { d = await api("/api/sci/search/s2", { items: all.map(x => ({ key: x.key, doi: x.doi, arxiv: x.arxiv, s2: x.s2 })) }); } catch { return; }
+    if (sr.result !== res) return;
+    all.forEach(x => {
+      x.s2done = true;
+      const f = d.facts && d.facts[x.key]; if (!f) return;
+      if (f.tldr) x.tldr = f.tldr;
+      if (f.infl !== undefined && f.infl !== null) x.infl = f.infl;
+      if (f.s2) x.s2 = f.s2;
+    });
+    res.s2note = d.note || "";
+    if (state.view === "search") renderResults();
   }
   function renderResults() {
     const r = sr.result, el = $("#srchResults");
@@ -861,7 +894,7 @@
         ${col("L", r.latest, t("srch.latestSub", { d: fmtDate(r.since) })).replace("<h3>L", `<h3>🕒 ${esc(t("srch.latest"))}`)}
         ${col("I", r.impact, t("srch.impactSub")).replace("<h3>I", `<h3>★ ${esc(t("srch.impact"))}`)}
       </div>
-      <p class="hint small srch-foot">${esc(t("srch.sources"))}${sr.hasKey ? "" : " " + esc(t("srch.noKey"))}${r.cached ? " · " + esc(t("srch.cached")) : ""}</p>`;
+      <p class="hint small srch-foot">${esc(t("srch.sources"))} <a href="https://www.semanticscholar.org/?utm_source=api" target="_blank" rel="noopener">${esc(t("s2.credit"))}</a>${sr.hasKey ? "" : " " + esc(t("srch.noKey"))}${r.cached ? " · " + esc(t("srch.cached")) : ""}${r.s2note ? " · " + esc(r.s2note) : ""}</p>`;
   }
   $("#srchResults").addEventListener("click", (e) => {
     const add = e.target.closest("[data-add]");

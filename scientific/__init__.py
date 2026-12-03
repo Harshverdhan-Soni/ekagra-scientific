@@ -14,7 +14,7 @@ from pathlib import Path
 
 from flask import Blueprint, Response, abort, jsonify, render_template, request, send_file, stream_with_context
 
-from . import papers, qa, roadmap, search, table, videos
+from . import papers, qa, roadmap, s2, search, table, videos
 
 SCI_VERSION = "0.10"
 
@@ -611,7 +611,7 @@ def search_events(b: dict):
         return
     final = None
     if mode == "topic":
-        gen = search.topic_events(q, months, key, email)
+        gen = search.topic_events(q, months, key, email, _host["cfg"]("SEMANTIC_SCHOLAR_API_KEY"))
     else:
         use = _host["provider"]()
         gen = search.problem_events(q, scope, doms, other, months, key, email, _ai_text(use), _name(use))
@@ -665,6 +665,65 @@ def paper_branches(pid):
         br = search.branches_from_arxiv([p["category"]])
     st.update(pid, branches=br, branches_checked=True)
     return jsonify(branches=br)
+
+
+# --------------------------------------------------------------------------- Semantic Scholar (TLDR, influential citations)
+def _s2_folder() -> Path:
+    return _host["cache_dir"] / "sci" / "s2"
+
+
+@api.post("/search/s2")
+def search_s2():
+    """TLDRs and influential citations for search results, in one batched request (cached 14 days)."""
+    b = request.get_json(force=True) or {}
+    want = {}
+    for it in (b.get("items") or [])[:120]:
+        if not isinstance(it, dict):
+            continue
+        rid = s2.ref_id(str(it.get("doi") or ""), str(it.get("arxiv") or "")) or str(it.get("s2") or "")
+        if rid and re.fullmatch(r"(DOI:|ARXIV:)?[\w./:;()<>\-]{4,200}", rid):
+            want[str(it.get("key") or "")[:200]] = rid
+    out, miss = {}, {}
+    for k, rid in want.items():
+        hit = s2.cache_get(_s2_folder(), rid)
+        if hit is not None:
+            out[k] = hit
+        else:
+            miss.setdefault(rid, []).append(k)
+    note = ""
+    if miss:
+        ids = list(miss)
+        try:
+            got = s2.batch(ids, _host["cfg"]("SEMANTIC_SCHOLAR_API_KEY"))
+            for rid, f in zip(ids, got):
+                s2.cache_put(_s2_folder(), rid, f)
+                for k in miss[rid]:
+                    out[k] = f
+        except s2.S2Error as e:
+            note = str(e)
+    return jsonify(facts={k: v for k, v in out.items() if v}, note=note)
+
+
+@api.post("/papers/<pid>/s2")
+def paper_s2(pid):
+    """TLDR and influential citations for a paper in the library (looked up once, refreshed after 30 days)."""
+    st = _store()
+    p = st.get(pid)
+    if not p:
+        return jsonify(error="Paper not found."), 404
+    fresh = p.get("s2_checked") and (time.time() - float(p.get("s2_checked") or 0) < 30 * 24 * 3600)
+    keep = {k: p.get(k) for k in ("s2", "tldr", "infl", "s2_cited")}
+    if fresh:
+        return jsonify(**keep)
+    if not (p.get("doi") or p.get("arxiv_id")):
+        st.update(pid, s2_checked=time.time())
+        return jsonify(**keep)
+    try:
+        f = s2.paper(p.get("doi", ""), p.get("arxiv_id", ""), _host["cfg"]("SEMANTIC_SCHOLAR_API_KEY"))
+    except s2.S2Error as e:
+        return jsonify(**keep, note=str(e))
+    st.update(pid, s2_checked=time.time(), **f)
+    return jsonify(**f)
 
 
 # --------------------------------------------------------------------------- comparison table (2-4 papers)

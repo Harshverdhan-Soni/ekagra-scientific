@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import threading
 import time
 import xml.etree.ElementTree as ET
 from datetime import date, timedelta
@@ -268,7 +269,7 @@ def merge(*lists) -> list[dict]:
                 for k in keys:
                     seen[k] = it
                 continue
-            for f in ("arxiv", "pdf", "abstract", "doi", "venue", "branches"):
+            for f in ("arxiv", "pdf", "abstract", "doi", "venue", "branches", "date", "s2", "infl", "tldr"):
                 if not hit.get(f) and it.get(f):
                     hit[f] = it[f]
             hit["src"] = sorted(set(hit["src"]) | set(it["src"]))
@@ -352,10 +353,21 @@ def domain_filters(scope: str, ids: list[str]) -> tuple[list[str], str, list[str
     return list(dict.fromkeys(d["f"] for d in ds)), ", ".join(d["label"] for d in ds), [d["hint"] for d in ds if d.get("hint")]
 
 
-def topic_events(topic: str, months: int, key: str, email: str):
+def topic_events(topic: str, months: int, key: str, email: str, s2key: str = ""):
     since = since_date(months)
     yield _ev("step", step="search")
     notes = []
+    # Semantic Scholar runs alongside OpenAlex (it is paced to ~1 request/second, so start it first)
+    from . import s2 as S2
+    s2box = {"items": [], "err": None}
+
+    def s2run():
+        try:
+            s2box["items"] = S2.search(topic, s2key, 60)
+        except Exception as e:  # noqa: BLE001  (a bonus source: never blocks the search)
+            s2box["err"] = e
+    th = threading.Thread(target=s2run, daemon=True)
+    th.start()
     try:
         rec = openalex({"search": topic, "filter": f"from_publication_date:{since}", "per_page": 50}, key, email)
         top = openalex({"search": topic, "per_page": 100}, key, email)
@@ -366,7 +378,10 @@ def topic_events(topic: str, months: int, key: str, email: str):
     else:
         code = ""
     ax = arxiv_latest([topic], 30, email)
-    items = merge([work_item(w) for w in rec + top], ax)
+    th.join(timeout=35)
+    if s2box["err"] is not None and s2key and getattr(s2box["err"], "code", "") in ("key", "busy"):
+        notes.append(str(s2box["err"]))
+    items = merge([work_item(w) for w in rec + top], ax, s2box["items"])
     lists = split_lists(items, since)
     if not lists["latest"] and not lists["impact"]:
         if code:
