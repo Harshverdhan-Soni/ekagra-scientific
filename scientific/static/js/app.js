@@ -1052,7 +1052,12 @@
       const full = tb ? tb.papers[i].full : !!x.pid;
       const act = x.pid ? `<button class="btn-ghost small" data-open="${esc(x.pid)}">${esc(t("tbl.openPaper"))}</button>`
                         : (x.arxiv || x.pdf || x.doi) ? `<button class="btn-ghost small" data-tadd="${i}">${esc(t("tbl.addFull"))}</button>` : "";
-      return `<th class="pcol"><a href="${esc(x.url || "#")}" target="_blank" rel="noopener" class="pt">${esc(x.title || t("paper.untitled"))}</a>
+      // a paper in the library opens inside the app; others open their web page; never a link to "#"
+      const title = esc(x.title || t("paper.untitled"));
+      const head = x.pid ? `<a href="#" class="pt" data-open="${esc(x.pid)}" title="${esc(t("tbl.openPaper"))}">${title}</a>`
+        : /^https?:\/\//.test(x.url || "") ? `<a href="${esc(x.url)}" target="_blank" rel="noopener" class="pt">${title} ↗</a>`
+        : `<span class="pt">${title}</span>`;
+      return `<th class="pcol">${head}
         <div class="pm">${esc([x.year, x.venue].filter(Boolean).join(" · "))}${x.cited !== undefined && x.cited !== null ? ` · ${esc(t("srch.cited", { n: fmtN(x.cited) }))}` : ""}</div>
         ${branchHTML(x.branches, true)}
         <div class="pf"><span class="bdg ${full ? "oa" : "abs"}">${esc(t(full ? "tbl.full" : "tbl.absOnly"))}</span> ${act}</div></th>`;
@@ -1101,7 +1106,7 @@
     dlFrame().src = `/api/sci/table/${tb.id}/print?lang=${tableLang()}&auto=1`;
   };
   $("#tblOut").addEventListener("click", (e) => {
-    const op = e.target.closest("[data-open]"); if (op) { openPaper(op.dataset.open); return; }
+    const op = e.target.closest("[data-open]"); if (op) { e.preventDefault(); openPaper(op.dataset.open); return; }
     const ad = e.target.closest("[data-tadd]");
     if (ad) {
       const x = tbl.items[+ad.dataset.tadd];

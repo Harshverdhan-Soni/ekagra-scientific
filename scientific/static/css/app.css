@@ -754,3 +754,4 @@ pre.bib{white-space:pre-wrap;font:12.5px/1.5 ui-monospace,Consolas,monospace;bac
 .ovl-t small{color:var(--muted);font-size:12.5px}
 .ovl-acts{display:flex;gap:8px}
 .ovl .btn-primary{background:#138a07;border-color:#138a07}
+.ctbl a.pt[data-open]:hover,.ctbl a.pt[href^="http"]:hover{color:var(--research);text-decoration:underline}
