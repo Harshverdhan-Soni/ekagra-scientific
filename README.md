@@ -136,8 +136,12 @@ approach, methodology, techniques/models, data, evaluation, key results, novelty
 plus up to 3 extra rows the AI judges important, a short summary and "which to use when". Papers in your library
 are read in full; others from their abstract (marked). Numbers not found in the paper are flagged. **Download**
 it as a PDF (A4 landscape, maths and Hindi included; made with Edge or Chrome in the background, or through the
-print dialog's "Save as PDF" if neither is installed), an Excel file (.xlsx) or Markdown. Saved in
-`cache/sci/tables/` for 30 days.
+print dialog's "Save as PDF" if neither is installed), an Excel file (.xlsx) or Markdown.
+
+**Saved comparisons (Library).** Every comparison table and two-paper comparison map is kept on this computer
+(`cache/sci/tables/`, `cache/sci/compare/`) with no expiry, and listed in **Library → Saved comparisons**. Filter by
+title or focus, open one any time (no internet needed), or delete it. Comparing the same papers with the same focus
+and language again opens the saved copy instantly; **Make again** replaces it.
 
 Long papers that exceed the chosen AI's limits (Groq's free tier reads about 6 pages) are written by Gemini when a
 Gemini key is set. **Download** saves a standalone HTML copy (maths via MathJax online); in the app, maths uses the

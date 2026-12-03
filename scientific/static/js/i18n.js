@@ -432,3 +432,24 @@ Object.assign(I18N.hi, {
   "tbl.pdfPrint": "प्रिंट विंडो में \"Save as PDF\" चुनें।",
   "tbl.dlRemake": "यह तालिका डाउनलोड सुविधा से पहले बनी थी। फिर से बनाएँ दबाएँ।"
 });
+
+Object.assign(I18N.en, {
+  "hist.title": "Saved comparisons", "hist.count": "{n} saved",
+  "hist.note": "Every comparison you make is kept on this computer. Open it any time, even without internet.",
+  "hist.searchPh": "Filter by paper title or focus", "hist.all": "All", "hist.tables": "Tables", "hist.maps": "Comparison maps",
+  "hist.table": "Table · {n} papers", "hist.map": "Comparison map · 2 papers", "hist.delete": "Delete",
+  "hist.confirmDel": "Delete this saved comparison? This cannot be undone.", "hist.deleted": "Comparison deleted.",
+  "hist.none": "No saved comparison matches.", "hist.gone": "This comparison is no longer saved.",
+  "hist.empty": "No comparisons yet. Press “+ Compare” on two or more papers in Search or Papers, or use Compare in a paper's Roadmap tab.",
+  "hist.savedHere": "saved on this computer (Library)"
+});
+Object.assign(I18N.hi, {
+  "hist.title": "सहेजी गई तुलनाएँ", "hist.count": "{n} सहेजी गईं",
+  "hist.note": "आपकी हर तुलना इसी कंप्यूटर पर रखी जाती है। इसे कभी भी खोलें, बिना इंटरनेट के भी।",
+  "hist.searchPh": "पेपर शीर्षक या फ़ोकस से छाँटें", "hist.all": "सभी", "hist.tables": "तालिकाएँ", "hist.maps": "तुलना मानचित्र",
+  "hist.table": "तालिका · {n} पेपर", "hist.map": "तुलना मानचित्र · 2 पेपर", "hist.delete": "हटाएँ",
+  "hist.confirmDel": "यह सहेजी गई तुलना हटाएँ? इसे वापस नहीं लाया जा सकता।", "hist.deleted": "तुलना हटा दी गई।",
+  "hist.none": "कोई सहेजी गई तुलना मेल नहीं खाती।", "hist.gone": "यह तुलना अब सहेजी नहीं है।",
+  "hist.empty": "अभी कोई तुलना नहीं। खोज या पेपर में दो या अधिक पेपरों पर “+ तुलना” दबाएँ, या किसी पेपर के रोडमैप टैब में तुलना करें।",
+  "hist.savedHere": "इस कंप्यूटर पर सहेजा गया (लाइब्रेरी)"
+});

@@ -237,7 +237,15 @@
   <section class="view" data-view="library" hidden>
     <div class="container">
       <div class="section-head"><h2 data-i18n="nav.library">Library</h2></div>
-      <div class="empty"><p class="empty-title" data-i18n="soon.t">Coming next</p><p data-i18n="soon.library">Projects, reading status, tags and BibTeX export will appear here.</p></div>
+      <div class="section-head sub"><h3 data-i18n="hist.title">Saved comparisons</h3><span class="pill" id="histCount"></span></div>
+      <p class="hint small" data-i18n="hist.note">Every comparison you make is kept on this computer. Open it any time, even without internet.</p>
+      <div class="hist-tools" id="histTools" hidden>
+        <input id="histQ" type="search" data-i18n-ph="hist.searchPh" placeholder="Filter by paper title or focus">
+        <select id="histKind"><option value="all" data-i18n="hist.all">All</option><option value="table" data-i18n="hist.tables">Tables</option><option value="map" data-i18n="hist.maps">Comparison maps</option></select>
+      </div>
+      <div class="hist-list" id="histList"></div>
+      <div class="empty" id="histEmpty" hidden><p data-i18n="hist.empty">No comparisons yet. Press “+ Compare” on two or more papers in Search or Papers, or use Compare in a paper's Roadmap tab.</p></div>
+      <div class="empty soon"><p class="empty-title" data-i18n="soon.t">Coming next</p><p data-i18n="soon.library">Projects, reading status, tags and BibTeX export will appear here.</p></div>
     </div>
   </section>
 </main>

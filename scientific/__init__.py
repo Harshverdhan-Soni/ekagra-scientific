@@ -668,6 +668,24 @@ def paper_branches(pid):
 
 
 # --------------------------------------------------------------------------- comparison table (2-4 papers)
+_ITEM_KEYS = {"pid": 40, "key": 200, "title": 400, "year": 10, "venue": 200, "doi": 200, "arxiv": 60, "pdf": 600,
+              "url": 600, "abstract": 4000, "src": 300}
+
+
+def _keep_item(it: dict) -> dict:
+    """What a saved comparison keeps about each paper, so it can be shown (and made again) later."""
+    out = {}
+    for k, cap in _ITEM_KEYS.items():
+        v = it.get(k)
+        if isinstance(v, (str, int, float)) and str(v).strip():
+            out[k] = v if not isinstance(v, str) else v[:cap]
+    if isinstance(it.get("cited"), (int, float)):
+        out["cited"] = it["cited"]
+    out["authors"] = [str(a)[:120] for a in (it.get("authors") or [])[:8] if a]
+    out["branches"] = [b for b in (it.get("branches") or [])[:4] if isinstance(b, dict)]
+    return out
+
+
 def table_events(items: list[dict], focus: str, lang: str, fresh: bool):
     st = _store()
     papers_ = []
@@ -687,9 +705,12 @@ def table_events(items: list[dict], focus: str, lang: str, fresh: bool):
     folder = _host["cache_dir"] / "sci" / "tables"
     ck = search.cache_key(sorted(p["key"] for p in papers_), [p["key"] for p in papers_], focus.lower(), lang)
     if not fresh:
-        hit = search.cached(folder, ck, max_age=30 * 24 * 3600)
+        hit = search.cached(folder, ck, max_age=100 * 365 * 24 * 3600)   # saved comparisons never expire
         if hit:
             hit["id"] = ck
+            if not hit.get("items"):          # saved before the history log: keep the papers' details now
+                hit["items"] = [_keep_item(it) for it in items]
+                search.store_cache(folder, ck, {k: v for k, v in hit.items() if k != "id"})
             yield _ev("done", table=hit, cached=True)
             return
     yield _ev("step", step="read")
@@ -727,6 +748,7 @@ def table_events(items: list[dict], focus: str, lang: str, fresh: bool):
                markdown="")
     tbl["markdown"] = table.to_markdown(tbl, papers_, lang)
     tbl["id"] = ck
+    tbl["items"] = [_keep_item(it) for it in items]
     search.store_cache(folder, ck, tbl)
     yield _ev("done", table=tbl)
 
@@ -749,6 +771,53 @@ def _table_by_id(tid: str) -> dict:
         return json.loads(f.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         abort(404)
+
+
+@api.get("/table/<tid>")
+def table_get(tid):
+    tb = _table_by_id(tid)
+    tb["id"] = tid
+    return jsonify(table=tb)
+
+
+@api.delete("/table/<tid>")
+def table_delete(tid):
+    _table_by_id(tid)
+    (_host["cache_dir"] / "sci" / "tables" / f"{tid}.json").unlink(missing_ok=True)
+    return jsonify(ok=True)
+
+
+@api.get("/history")
+def history():
+    """Every saved comparison on this computer: tables (2-4 papers) and two-paper comparison maps."""
+    out = []
+    folder = _host["cache_dir"] / "sci" / "tables"
+    for f in folder.glob("*.json") if folder.exists() else []:
+        try:
+            tb = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(tb, dict) or "rows" not in tb:
+            continue
+        flagged = sum(1 for r in tb["rows"] for fl in (r.get("flags") or []) if fl)
+        out.append({"kind": "table", "id": f.stem, "titles": [p.get("title", "") for p in tb.get("papers", [])],
+                    "full": [bool(p.get("full")) for p in tb.get("papers", [])],
+                    "created": tb.get("created", ""), "by": tb.get("by", ""), "focus": tb.get("focus", ""),
+                    "lang": tb.get("lang", "en"), "rows": len(tb["rows"]), "flagged": flagged})
+    st = _store()
+    folder = _host["cache_dir"] / "sci" / "compare"
+    for f in folder.glob("*__*.json") if folder.exists() else []:
+        a, _, b = f.stem.partition("__")
+        pa, pb = st.get(a), st.get(b)
+        rm = roadmap.load(f)
+        if not (rm and pa and pb):
+            continue
+        out.append({"kind": "map", "id": f.stem, "a": a, "b": b, "titles": [pa.get("title", ""), pb.get("title", "")],
+                    "full": [True, True], "created": rm["info"].get("created", ""), "by": rm["info"].get("by", ""),
+                    "focus": rm["info"].get("focus", ""), "lang": "en",
+                    "flagged": len(rm["info"].get("unverified", []))})
+    out.sort(key=lambda x: x["created"] or "", reverse=True)
+    return jsonify(items=out)
 
 
 def _table_name(tb: dict, ext: str) -> str:

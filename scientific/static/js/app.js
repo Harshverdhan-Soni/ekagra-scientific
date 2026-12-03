@@ -143,6 +143,7 @@
     $$(".tab").forEach(b => b.classList.toggle("active", b.dataset.view === tab));
     $$("section.view").forEach(s => { s.hidden = s.dataset.view !== name; });
     if (name === "search" && typeof sr !== "undefined" && sr.result && !sr.busy) renderResults();   // shows papers added since
+    if (name === "library" && typeof loadHistory === "function") loadHistory();
     if (typeof refreshCompareUI === "function" && state.cmp) refreshCompareUI();
     if (name !== "paper") {
       $("#pdfFrame").removeAttribute("src");
@@ -230,7 +231,11 @@
     try { d = await api(`/api/sci/papers/${id}`); } catch { toast(t("toast.genericFail")); return; }
     state.paper = d.paper; state.absOriginal = false; state.absError = "";
     renderPaperHead();
-    if (opts.compareWith) {
+    if (opts.openCompare) {
+      showPane("roadmap"); showView("paper");
+      rm.mode = "compare"; rm.pendingOther = ""; rm.cmpSel = opts.openCompare;
+      await loadRoadmap(true);
+    } else if (opts.compareWith) {
       showPane("roadmap"); showView("paper");
       rm.mode = "compare"; rm.pendingOther = opts.compareWith; rm.cmpSel = "";
       await loadRoadmap(true); rm.form = true; renderRoadmap();
@@ -929,7 +934,8 @@
     let result = null;
     try {
       const resp = await fetch("/api/sci/table", { method: "POST", signal: tbl.ctrl.signal, headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items: tbl.items.map(x => ({ pid: x.pid, key: x.key, title: x.title, year: x.year, authors: x.authors, abstract: x.abstract, doi: x.doi })),
+        body: JSON.stringify({ items: tbl.items.map(x => ({ pid: x.pid, key: x.key, title: x.title, year: x.year, authors: x.authors, abstract: x.abstract, doi: x.doi,
+                                                  venue: x.venue, cited: x.cited, branches: x.branches, url: x.url, arxiv: x.arxiv, pdf: x.pdf })),
                                focus: $("#tblFocus").value.trim(), lang: $("#tblLang").value, fresh: !!fresh }) });
       if (!resp.ok) { const d = await resp.json().catch(() => ({})); throw new Error(d.error || resp.status); }
       await readEvents(resp, (ev) => {
@@ -964,7 +970,7 @@
     $("#tblOut").innerHTML = `${anyAbs ? `<p class="warn">${esc(t("tbl.absNote"))}</p>` : ""}${colsHTML(tb)}
       <div class="tbl-sum"><h3>${esc(t("tbl.summary"))}</h3><p>${renderMath(tb.summary)}</p>
         ${tb.choose.length ? `<h3>${esc(t("tbl.choose"))}</h3><ul>${tb.choose.map(c => `<li>${renderMath(c)}</li>`).join("")}</ul>` : ""}
-        <p class="hint small">${esc(t("rm.by", { n: tb.by, d: fmtDate(tb.created) }))}${tb.rows.some(r => (r.flags || []).some(f => f.length)) ? " · " + esc(t("tbl.flagNote")) : ""}</p>
+        <p class="hint small">${esc(t("rm.by", { n: tb.by, d: fmtDate(tb.created) }))} · ${esc(t("hist.savedHere"))}${tb.rows.some(r => (r.flags || []).some(f => f.length)) ? " · " + esc(t("tbl.flagNote")) : ""}</p>
         <div class="rc-acts"><span class="hint small dl-lab">${esc(t("tbl.download"))}</span>
           <button class="btn-ghost small" data-dl="pdf">PDF</button>
           <button class="btn-ghost small" data-dl="xlsx">Excel</button>
@@ -1007,6 +1013,63 @@
       state.tblAddKey = x.key;
     }
   });
+
+  // ---------- Saved comparisons (Library): every table and comparison map kept on this computer ----------
+  const hist = { items: [], q: "", kind: "all" };
+  async function loadHistory() {
+    try { hist.items = (await api("/api/sci/history")).items || []; } catch { hist.items = []; }
+    renderHistory();
+  }
+  function renderHistory() {
+    const q = hist.q.toLowerCase();
+    const list = hist.items.filter(h => (hist.kind === "all" || h.kind === hist.kind) &&
+      (!q || (h.titles.join(" ") + " " + (h.focus || "")).toLowerCase().includes(q)));
+    $("#histCount").textContent = hist.items.length ? t("hist.count", { n: hist.items.length }) : "";
+    $("#histTools").hidden = !hist.items.length;
+    $("#histEmpty").hidden = hist.items.length > 0;
+    $("#histList").innerHTML = list.length ? list.map(h => `
+      <article class="hcard" data-hk="${esc(h.kind)}" data-hid="${esc(h.id)}" tabindex="0">
+        <div class="hc-kind ${h.kind}">${h.kind === "table" ? "▦ " + esc(t("hist.table", { n: h.titles.length })) : "⇄ " + esc(t("hist.map"))}</div>
+        <ol class="hc-titles">${h.titles.map((x, i) => `<li>${esc(x || t("paper.untitled"))}${h.full[i] ? "" : ` <span class="bdg abs">${esc(t("tbl.absOnly"))}</span>`}</li>`).join("")}</ol>
+        ${h.focus ? `<p class="hc-focus">“${esc(h.focus)}”</p>` : ""}
+        <p class="hint small">${esc([fmtDate(h.created), h.by, h.kind === "table" && h.lang !== "en" ? (h.lang === "hi" ? "हिंदी" : "Hinglish") : "",
+                                     h.flagged ? "⚑ " + h.flagged : ""].filter(Boolean).join(" · "))}</p>
+        <div class="hc-acts"><button class="btn-ghost small" data-hopen>${esc(t("tbl.openPaper"))}</button>
+          <button class="btn-link small danger" data-hdel>${esc(t("hist.delete"))}</button></div>
+      </article>`).join("") : (hist.items.length ? `<p class="hint">${esc(t("hist.none"))}</p>` : "");
+  }
+  async function openSavedTable(id) {
+    let d;
+    try { d = await api(`/api/sci/table/${id}`); } catch { toast(t("hist.gone")); loadHistory(); return; }
+    const tb = d.table;
+    const have = new Set(state.papers.map(p => p.id));
+    tbl.items = (tb.items && tb.items.length ? tb.items : tb.papers.map(p => ({ key: p.key, title: p.title })))
+      .map(x => ({ ...x, pid: x.pid && have.has(x.pid) ? x.pid : "", branches: x.branches || [] }));
+    state.cmp = tbl.items.map(x => ({ ...x }));      // "Make again" and the tray use the same papers
+    tbl.result = tb; state.tblFrom = "library";
+    $("#tblFocus").value = tb.focus || "";
+    $("#tblLang").value = tb.lang || "en";
+    $("#tblTitle").textContent = t("tbl.titleN", { n: tbl.items.length });
+    $("#tblStatus").innerHTML = "";
+    showView("table"); renderTable();
+  }
+  $("#histList").addEventListener("click", async (e) => {
+    const card = e.target.closest(".hcard"); if (!card) return;
+    const h = hist.items.find(x => x.id === card.dataset.hid && x.kind === card.dataset.hk); if (!h) return;
+    if (e.target.closest("[data-hdel]")) {
+      if (!confirm(t("hist.confirmDel"))) return;
+      try {
+        await api(h.kind === "table" ? `/api/sci/table/${h.id}` : `/api/sci/compare/${h.a}/${h.b}`, undefined, "DELETE");
+        toast(t("hist.deleted")); loadHistory();
+      } catch { toast(t("toast.genericFail")); }
+      return;
+    }
+    if (h.kind === "table") openSavedTable(h.id);
+    else openPaper(h.a, { openCompare: `${h.a}__${h.b}` });
+  });
+  $("#histList").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.classList.contains("hcard")) e.target.querySelector("[data-hopen]").click(); });
+  $("#histQ").addEventListener("input", (e) => { hist.q = e.target.value.trim(); renderHistory(); });
+  $("#histKind").addEventListener("change", (e) => { hist.kind = e.target.value; renderHistory(); });
 
   // ---------- Resizable divider and Hide PDF (remembered between sessions) ----------
   const reader = $(".reader"), gutter = $("#gutter");
