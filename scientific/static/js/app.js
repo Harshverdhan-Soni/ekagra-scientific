@@ -77,6 +77,7 @@
     renderPapers();
     if (state.paper) renderPaperHead();
     if (typeof updatePdfToggle === "function") updatePdfToggle();
+    if (state.paper && typeof renderRoadmap === "function" && !rm.busy) renderRoadmap();
   }
   $("#langBtn").addEventListener("click", () => {
     applyLang(state.lang === "hi" ? "en" : "hi");
@@ -138,7 +139,7 @@
     const tab = name === "paper" ? "papers" : name;
     $$(".tab").forEach(b => b.classList.toggle("active", b.dataset.view === tab));
     $$("section.view").forEach(s => { s.hidden = s.dataset.view !== name; });
-    if (name !== "paper") $("#pdfFrame").removeAttribute("src");
+    if (name !== "paper") { $("#pdfFrame").removeAttribute("src"); if (typeof rm !== "undefined" && rm.ctrl) rm.ctrl.abort(); }
     window.scrollTo({ top: 0 });
   }
   $$(".tab").forEach(b => b.addEventListener("click", () => showView(b.dataset.view)));
@@ -218,6 +219,7 @@
     renderPaperHead();
     showPane("about");
     showView("paper");
+    loadRoadmap();
     $("#pdfFrame").src = `/api/sci/papers/${state.paper.id}/pdf`;
   }
   function fmtDate(iso) {
@@ -287,7 +289,120 @@
   $("#paperBack").addEventListener("click", () => showView("papers"));
   $("#pDelete").addEventListener("click", () => state.paper && deletePaper(state.paper.id));
   // Page links in notes and answers (step 4) call this to turn the PDF to page n.
-  window.sciShowPage = (n) => { if (state.paper) $("#pdfFrame").src = `/api/sci/papers/${state.paper.id}/pdf?p=${n}#page=${n}`; };
+  window.sciShowPage = (n) => {
+    if (!state.paper) return;
+    if (state.pdfHidden) setPdfHidden(false);
+    $("#pdfFrame").src = `/api/sci/papers/${state.paper.id}/pdf?p=${n}#page=${n}`;
+  };
+
+  // ---------- Paper Roadmap (Roadmap tab) ----------
+  const rm = { info: null, focuses: [], general: "", busy: false, ctrl: null, timer: null, err: "", startedFocus: "" };
+  const rmPane = () => $("#roadmapPane");
+  function effectiveTheme() {
+    const th = document.documentElement.dataset.theme;
+    return th === "dark" || (th === "system" && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
+  }
+  async function loadRoadmap() {
+    const pid = state.paper.id;
+    rm.info = null; rm.err = ""; rm.busy = false;
+    try {
+      const d = await api(`/api/sci/papers/${pid}/roadmap`);
+      if (!state.paper || state.paper.id !== pid) return;
+      rm.info = d.roadmap; rm.focuses = d.focuses || []; rm.general = d.general || "General understanding of the paper";
+    } catch { /* show the start form */ }
+    renderRoadmap();
+  }
+  function renderRoadmap(showForm) {
+    const el = rmPane(), p = state.paper;
+    if (!p || rm.busy) return;
+    el.classList.remove("full");
+    if (rm.info && !showForm) {
+      const i = rm.info, c = i.counts || {};
+      const unv = (i.unverified || []).length;
+      el.classList.add("full");
+      el.innerHTML = `<div class="rm-bar">
+          <span class="focus" title="${esc(i.focus)}">${esc(t("rm.readAgainst"))} <b>${esc(i.focus)}</b></span>
+          <button class="btn-ghost small" id="rmWide">${esc(t(state.pdfHidden ? "rm.showPdf" : "rm.wide"))}</button>
+          <a class="btn-ghost small" href="/api/sci/papers/${p.id}/roadmap/download">${esc(t("rm.download"))}</a>
+          <button class="btn-ghost small" id="rmRemake">${esc(t("rm.remake"))}</button>
+        </div>
+        <div class="rm-info"><span>${esc(t("rm.counts", { s: c.sections, n: c.nodes }))}</span>
+          <span>★ ${esc(t("rm.relevant", { n: c.relevant || 0 }))}</span><span>⚑ ${esc(t("rm.flags", { n: c.flags || 0 }))}</span>
+          ${unv ? `<span class="chk">${esc(t("rm.unverified", { n: unv }))}</span>` : ""}
+          ${i.pages_read < i.pages ? `<span class="chk">${esc(t("rm.partial", { a: i.pages_read, b: i.pages }))}</span>` : ""}
+          <span>${esc(t("rm.by", { n: i.by, d: fmtDate(i.created) }))}</span></div>
+        <iframe class="rm-frame" title="Paper Roadmap" src="/scientific/roadmap/${p.id}?theme=${effectiveTheme()}&v=${encodeURIComponent(i.created)}"></iframe>`;
+      $("#rmWide").addEventListener("click", () => setPdfHidden(!state.pdfHidden));   // layout only: the map keeps its place
+      $("#rmRemake").addEventListener("click", () => renderRoadmap(true));
+      return;
+    }
+    const last = (rm.info && rm.info.focus) || rm.focuses[0] || "";
+    const chips = [...new Set(rm.focuses)].slice(0, 5).map(f => `<button class="rm-chip" data-focus="${esc(f)}" title="${esc(f)}">${esc(f)}</button>`).join("")
+      + `<button class="rm-chip gen" data-focus="${esc(rm.general)}">${esc(t("rm.general"))}</button>`;
+    const prov = state.settings ? (PROVIDER_NAMES[state.settings.provider] || state.settings.provider) : "AI";
+    el.innerHTML = `<div class="rm-start">
+        <span class="glyph">◇</span><h3>${esc(t("card.roadmap.t"))}</h3>
+        <p>${esc(t("rm.intro"))}</p>
+        ${rm.err ? `<p class="warn">${esc(rm.err)}</p>` : ""}
+        <label class="field" for="rmFocus"><span>${esc(t("rm.ask"))}</span></label>
+        <textarea id="rmFocus" placeholder="${esc(t("rm.ph"))}">${esc(last === rm.general ? "" : last)}</textarea>
+        <div class="rm-chips">${chips}</div>
+        <div class="rm-go"><button class="btn-primary" id="rmGo">${esc(t(rm.info ? "rm.remakeGo" : "rm.go"))}</button>
+          ${rm.info ? `<button class="btn-ghost" id="rmBack">${esc(t("set.cancel"))}</button>` : ""}
+          <p class="hint">${esc(t("rm.time", { n: prov }))}</p></div>
+      </div>`;
+    $$(".rm-chip", el).forEach(b => b.addEventListener("click", () => {
+      if (b.classList.contains("gen")) { makeRoadmap(rm.general); return; }
+      $("#rmFocus").value = b.dataset.focus; $("#rmFocus").focus();
+    }));
+    $("#rmGo").addEventListener("click", () => makeRoadmap($("#rmFocus").value.trim() || rm.general));
+    if (rm.info) $("#rmBack").addEventListener("click", () => renderRoadmap());
+  }
+  function rmWorking(focus) {
+    const el = rmPane();
+    el.classList.remove("full");
+    el.innerHTML = `<div class="rm-work"><h3>${esc(t("rm.making"))}</h3>
+        <p class="sub">${esc(t("rm.readAgainst"))} <b>${esc(focus)}</b></p>
+        <ol class="steps" id="rmSteps">${["read", "write", "check"].map(s => `<li data-step="${s}">${esc(t("rm.step." + s))}</li>`).join("")}</ol>
+        <p class="meter" id="rmMeter"></p><p class="hint small" id="rmNote"></p>
+        <button class="btn-ghost" id="rmCancel">${esc(t("set.cancel"))}</button></div>`;
+    $("#rmCancel").addEventListener("click", () => { if (rm.ctrl) rm.ctrl.abort(); });
+  }
+  function rmStep(step) {
+    let seen = false;
+    $$("#rmSteps li").forEach(li => {
+      if (li.dataset.step === step) { li.className = "doing"; seen = true; } else if (!seen) li.className = "done";
+    });
+  }
+  async function makeRoadmap(focus) {
+    const pid = state.paper.id;
+    rm.busy = true; rm.err = ""; rm.ctrl = new AbortController();
+    rmWorking(focus);
+    const t0 = Date.now(); let chars = 0, by = "";
+    const tick = () => { const m = $("#rmMeter"); if (m) m.textContent = t("rm.meter", { s: Math.round((Date.now() - t0) / 1000), c: chars.toLocaleString() }); };
+    rm.timer = setInterval(tick, 1000); tick();
+    let result = null;
+    try {
+      const resp = await fetch(`/api/sci/papers/${pid}/roadmap`, { method: "POST", signal: rm.ctrl.signal,
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ focus }) });
+      await readEvents(resp, (ev) => {
+        if (ev.type === "step") {
+          rmStep(ev.step);
+          if (ev.by) { by = ev.by; const li = $('#rmSteps li[data-step="write"]'); if (li) li.textContent = t("rm.step.writeBy", { n: by }); }
+          if (ev.note) $("#rmNote").textContent = ev.note;
+        } else if (ev.type === "progress") { chars = ev.chars; tick(); }
+        else if (ev.type === "note") { $("#rmNote").textContent = ev.text; }
+        else if (ev.type === "error") { result = { error: ev.message }; }
+        else if (ev.type === "done") { result = { info: ev.info }; }
+      });
+    } catch (e) {
+      result = { error: e.name === "AbortError" ? t("rm.cancelled") : t("add.serverFail") };
+    }
+    clearInterval(rm.timer); rm.busy = false; rm.ctrl = null;
+    if (!state.paper || state.paper.id !== pid) return;
+    if (result && result.info) { rm.info = result.info; if (!rm.focuses.includes(focus) && focus !== rm.general) rm.focuses.unshift(focus); toast(t("rm.ready")); renderRoadmap(); }
+    else { rm.err = (result && result.error) || t("add.stopped"); renderRoadmap(true); }
+  }
 
   // ---------- Resizable divider and Hide PDF (remembered between sessions) ----------
   const reader = $(".reader"), gutter = $("#gutter");
@@ -311,6 +426,7 @@
     state.pdfHidden = !!h;
     reader.classList.toggle("nopdf", state.pdfHidden);
     updatePdfToggle();
+    const w = $("#rmWide"); if (w) w.textContent = t(state.pdfHidden ? "rm.showPdf" : "rm.wide");
     if (save) savePrefs();
   }
   $("#pTogglePdf").addEventListener("click", () => {

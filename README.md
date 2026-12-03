@@ -7,7 +7,7 @@ interface language (English / हिंदी) and theme.
 | Mode | What it is for |
 |---|---|
 | **ekagra.** | *Study, not scroll.* Learn a topic from the single best YouTube video, with notes you can read instead, roadmaps, explanations and books (PDF). Everything below under "ekagra mode". |
-| **ekagra. *Scientific*** | *Read papers with focus.* A research-paper companion: Paper Roadmap, paper notes and Q&A with page links, paper + talk search, research library with BibTeX. **In development:** Phase 1, steps 1–2 are done (app shell; adding papers and reading them page by page). Plan: [`docs/project-brief.md`](docs/project-brief.md). |
+| **ekagra. *Scientific*** | *Read papers with focus.* A research-paper companion: Paper Roadmap, paper notes and Q&A with page links, paper + talk search, research library with BibTeX. **In development:** Phase 1, steps 1–3 are done (app shell; adding and reading papers; Paper Roadmap). Plan: [`docs/project-brief.md`](docs/project-brief.md). |
 
 > This repo carries ekagra v6.8 as its base. The standalone ekagra app (its own repo) keeps working on
 > its own; this app installs separately, with its own "ekagra. Scientific" shortcut and taskbar icon.
@@ -113,6 +113,15 @@ PDF have their maths restored by the AI once per paper, kept only if every word 
 (**Show original** is always available); arXiv abstracts already carry LaTeX.
 Scanned PDFs with no text layer are flagged (OCR comes later).
 
+**Paper Roadmap** (Roadmap tab): say what to read the paper against (your research focus; recent ones are one
+click away), and the AI reads the whole paper and returns the roadmap as data. The app repairs ids and links,
+looks up every decimal, percentage and large number in the paper's text (headline numbers it cannot find are
+dropped; others are listed under Flags & gaps), escapes all text, and fills the template from
+`skills/paper-roadmap/SKILL.md`, so every roadmap looks the same. "page N" links in a node turn the PDF to that page.
+Long papers that exceed the chosen AI's limits (Groq's free tier reads about 6 pages) are written by Gemini when a
+Gemini key is set. **Download** saves a standalone HTML copy (maths via MathJax online); in the app, maths uses the
+bundled KaTeX and works offline. Saved as `cache/sci/papers/<id>/roadmap.json`.
+
 Saved papers live in `cache/sci/papers/<id>/` (`paper.pdf`, `pages.json`, `meta.json`) and are listed in
 `cache/sci/papers.json`. Like the rest of `cache/`, they are never committed.
 
@@ -130,6 +139,7 @@ its APIs under `/api/sci/`, and its own templates, styles, scripts, fonts and ic
 | `/ekagra` | ekagra mode |
 | `/scientific/` | Scientific mode · `/scientific/setup` paper-sources guide |
 | `/api/sci/papers` | list · `POST /upload` (PDF) · `POST /arxiv` (link) · `GET/DELETE /<id>` · `GET /<id>/pdf` |
+| `/api/sci/papers/<id>/roadmap` | status · `POST` make (streams progress) · `/download` · page: `/scientific/roadmap/<id>` |
 
 ---
 

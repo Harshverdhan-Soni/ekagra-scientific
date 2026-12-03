@@ -204,3 +204,39 @@ Object.assign(I18N.hi, {
   "about.showOriginal": "मूल दिखाएँ", "about.showRestored": "ठीक किया गया गणित दिखाएँ",
   "about.mathFail": "अभी गणित ठीक नहीं हो सका; अगली बार फिर प्रयास होगा।"
 });
+
+/* Paper Roadmap tab */
+Object.assign(I18N.en, {
+  "rm.intro": "The AI reads the whole paper and draws it as an interactive map: sections on a spine, with methods, equations, datasets and results branching off. Parts that matter for your research are starred, with a reuse kit, flags & gaps and a glossary.",
+  "rm.ask": "What should I read this paper against?",
+  "rm.ph": "Your research question or project, or what you hope to borrow from this paper",
+  "rm.general": "General understanding",
+  "rm.go": "Make roadmap", "rm.remakeGo": "Make a new roadmap",
+  "rm.time": "Written by {n} (long papers use Gemini). Takes 1–3 minutes.",
+  "rm.making": "Making the roadmap…", "rm.readAgainst": "Read against:",
+  "rm.step.read": "Reading the paper", "rm.step.write": "Writing the roadmap", "rm.step.writeBy": "Writing the roadmap with {n}",
+  "rm.step.check": "Checking links and numbers against the paper",
+  "rm.meter": "{s} s · {c} characters written",
+  "rm.cancelled": "Stopped. Nothing was saved.", "rm.ready": "Roadmap ready.",
+  "rm.wide": "Full width", "rm.showPdf": "Show PDF", "rm.download": "Download", "rm.remake": "Remake",
+  "rm.counts": "{s} sections · {n} nodes", "rm.relevant": "{n} relevant", "rm.flags": "{n} flags",
+  "rm.unverified": "⚑ Numbers to check: {n}", "rm.partial": "only pages 1–{a} of {b} were read",
+  "rm.by": "by {n} · {d}"
+});
+Object.assign(I18N.hi, {
+  "rm.intro": "AI पूरा पेपर पढ़कर उसे एक इंटरैक्टिव मैप के रूप में बनाता है: रीढ़ पर sections, और उनसे निकलते methods, equations, datasets और results। आपके रिसर्च के लिए उपयोगी हिस्से ★ से चिह्नित होते हैं, साथ में reuse kit, flags & gaps और शब्दावली।",
+  "rm.ask": "इस पेपर को किस संदर्भ में पढ़ूँ?",
+  "rm.ph": "आपका रिसर्च प्रश्न या प्रोजेक्ट, या इस पेपर से आप क्या लेना चाहते हैं",
+  "rm.general": "सामान्य समझ",
+  "rm.go": "Roadmap बनाएँ", "rm.remakeGo": "नया Roadmap बनाएँ",
+  "rm.time": "{n} द्वारा लिखा जाएगा (लंबे पेपर Gemini से)। 1–3 मिनट लगते हैं।",
+  "rm.making": "Roadmap बन रहा है…", "rm.readAgainst": "संदर्भ:",
+  "rm.step.read": "पेपर पढ़ा जा रहा है", "rm.step.write": "Roadmap लिखा जा रहा है", "rm.step.writeBy": "{n} से Roadmap लिखा जा रहा है",
+  "rm.step.check": "Links और संख्याएँ पेपर से जाँची जा रही हैं",
+  "rm.meter": "{s} सेकंड · {c} अक्षर लिखे गए",
+  "rm.cancelled": "रोक दिया गया। कुछ भी सहेजा नहीं गया।", "rm.ready": "Roadmap तैयार है।",
+  "rm.wide": "पूरी चौड़ाई", "rm.showPdf": "PDF दिखाएँ", "rm.download": "डाउनलोड", "rm.remake": "फिर से बनाएँ",
+  "rm.counts": "{s} sections · {n} nodes", "rm.relevant": "{n} प्रासंगिक", "rm.flags": "{n} flags",
+  "rm.unverified": "⚑ जाँचने योग्य संख्याएँ: {n}", "rm.partial": "केवल पेज 1–{a} (कुल {b}) पढ़े गए",
+  "rm.by": "{n} द्वारा · {d}"
+});

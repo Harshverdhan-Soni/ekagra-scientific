@@ -280,3 +280,32 @@ a.btn-ghost{text-decoration:none;color:var(--ink);display:inline-flex;align-item
 }
 .reader.nopdf .sp-tabs{justify-content:center}
 .reader.nopdf .sp-tab{flex:0 1 190px}
+
+/* ===================== Paper Roadmap tab ===================== */
+.sp-pane.full{padding:0;height:100%;display:flex;flex-direction:column}
+.rm-start{max-width:620px;margin:0 auto;padding:14px 4px}
+.rm-start .glyph{margin-bottom:8px}
+.rm-start h3{font-size:19px;margin-bottom:6px}
+.rm-start > p{margin:0 0 16px;color:var(--muted);font-size:14.5px}
+.rm-start textarea{width:100%;min-height:78px;resize:vertical;border:1px solid var(--line);border-radius:10px;padding:10px 12px;
+  font:inherit;font-size:14.5px;color:var(--ink);background:var(--card)}
+.rm-start textarea:focus{outline:0;border-color:var(--research)}
+.rm-chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px}
+.rm-chip{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:4px 12px;font-size:13px;cursor:pointer;
+  max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+.rm-chip:hover{border-color:var(--research);color:var(--sci)}
+.rm-chip.gen{border-style:dashed}
+.rm-go{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.rm-go .hint{margin:0;font-size:12.5px}
+.rm-work{max-width:560px;margin:0 auto;padding:24px 4px}
+.rm-work h3{font-size:18px;margin-bottom:4px}
+.rm-work .sub{color:var(--muted);font-size:13.5px;margin:0 0 16px}
+.rm-work .steps{margin-bottom:14px}
+.rm-work .meter{font-family:var(--f-mono);font-size:12.5px;color:var(--muted);margin:0 0 14px}
+.rm-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;border-bottom:1px solid var(--line);font-size:13px}
+.rm-bar .focus{flex:1 1 200px;min-width:0;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rm-bar .focus b{color:var(--ink);font-weight:600}
+.rm-info{padding:6px 12px;font-size:12.5px;color:var(--muted);border-bottom:1px solid var(--line);display:flex;gap:6px 14px;flex-wrap:wrap}
+.rm-info .chk{color:var(--action)}
+.rm-frame{flex:1;width:100%;border:0;display:block;background:var(--card);min-height:0}
+.reader.nopdf .sp-pane.full{max-width:none}
