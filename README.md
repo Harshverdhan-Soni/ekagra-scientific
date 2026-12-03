@@ -134,8 +134,10 @@ Artificial Intelligence*, on search results and in the paper's About section. Th
 bottom collects up to 4. **Compare N papers** builds a table with one column per paper and rows for problem,
 approach, methodology, techniques/models, data, evaluation, key results, novelty, limitations and best suited for,
 plus up to 3 extra rows the AI judges important, a short summary and "which to use when". Papers in your library
-are read in full; others from their abstract (marked). Numbers not found in the paper are flagged. Copy as
-Markdown or for Excel. Saved in `cache/sci/tables/` for 30 days.
+are read in full; others from their abstract (marked). Numbers not found in the paper are flagged. **Download**
+it as a PDF (A4 landscape, maths and Hindi included; made with Edge or Chrome in the background, or through the
+print dialog's "Save as PDF" if neither is installed), an Excel file (.xlsx) or Markdown. Saved in
+`cache/sci/tables/` for 30 days.
 
 Long papers that exceed the chosen AI's limits (Groq's free tier reads about 6 pages) are written by Gemini when a
 Gemini key is set. **Download** saves a standalone HTML copy (maths via MathJax online); in the app, maths uses the

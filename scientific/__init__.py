@@ -689,6 +689,7 @@ def table_events(items: list[dict], focus: str, lang: str, fresh: bool):
     if not fresh:
         hit = search.cached(folder, ck, max_age=30 * 24 * 3600)
         if hit:
+            hit["id"] = ck
             yield _ev("done", table=hit, cached=True)
             return
     yield _ev("step", step="read")
@@ -724,7 +725,8 @@ def table_events(items: list[dict], focus: str, lang: str, fresh: bool):
     tbl.update(by=who, created=qa.now(), focus=focus, lang=lang,
                papers=[{"key": p["key"], "title": p["title"], "full": p["full"]} for p in papers_],
                markdown="")
-    tbl["markdown"] = table.to_markdown(tbl, papers_)
+    tbl["markdown"] = table.to_markdown(tbl, papers_, lang)
+    tbl["id"] = ck
     search.store_cache(folder, ck, tbl)
     yield _ev("done", table=tbl)
 
@@ -737,6 +739,96 @@ def table_make():
         return jsonify(error="Choose at least two papers to compare."), 400
     focus = " ".join((b.get("focus") or "").split())[:300]
     return _stream(table_events(items, focus, _lang(b.get("lang")), bool(b.get("fresh"))))
+
+
+def _table_by_id(tid: str) -> dict:
+    if not re.fullmatch(r"[0-9a-f]{20}", tid or ""):
+        abort(404)
+    f = _host["cache_dir"] / "sci" / "tables" / f"{tid}.json"
+    try:
+        return json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        abort(404)
+
+
+def _table_name(tb: dict, ext: str) -> str:
+    words = re.findall(r"[A-Za-z0-9]+", " ".join(p.get("title", "").split(":")[0] for p in tb.get("papers", [])[:2]))
+    stem = "-".join(w.lower() for w in words[:6]) or "papers"
+    return f"comparison-{len(tb.get('papers', []))}-{stem}.{ext}"
+
+
+def _pdf_browser():
+    """Edge or Chrome on this computer, used headless to turn the print page into a PDF file."""
+    import os
+    import shutil
+    env = os.getenv("SCI_PDF_BROWSER", "")
+    cands = [env,
+             os.path.expandvars(r"%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe"),
+             os.path.expandvars(r"%ProgramFiles%\Microsoft\Edge\Application\msedge.exe"),
+             os.path.expandvars(r"%ProgramFiles%\Google\Chrome\Application\chrome.exe"),
+             os.path.expandvars(r"%LocalAppData%\Google\Chrome\Application\chrome.exe"),
+             "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+             "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"] + \
+            [shutil.which(n) or "" for n in ("msedge", "microsoft-edge", "google-chrome", "chromium", "chromium-browser")]
+    for c in cands:
+        if c and Path(c).exists():
+            return c
+    return None
+
+
+def _make_pdf(url: str):
+    import subprocess
+    import sys
+    import tempfile
+    exe = _pdf_browser()
+    if not exe:
+        return None
+    work = _host["cache_dir"] / "sci" / "pdf-work"
+    work.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=work) as tmp:
+        out = Path(tmp) / "out.pdf"
+        cmd = [exe, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
+               "--disable-extensions", f"--user-data-dir={Path(tmp) / 'profile'}", "--no-pdf-header-footer",
+               "--print-to-pdf-no-header", "--virtual-time-budget=8000", f"--print-to-pdf={out}", url]
+        flags = 0x08000000 if sys.platform == "win32" else 0     # CREATE_NO_WINDOW
+        try:
+            subprocess.run(cmd, timeout=60, capture_output=True, creationflags=flags)
+        except Exception:  # noqa: BLE001
+            return None
+        try:
+            data = out.read_bytes()
+        except OSError:
+            return None
+        return data if data.startswith(b"%PDF") else None
+
+
+@api.get("/table/<tid>/print")
+def table_print(tid):
+    tb = _table_by_id(tid)
+    lang = _lang(request.args.get("lang") or tb.get("lang"))
+    return Response(table.to_print_html(tb, tb.get("papers", []), lang), mimetype="text/html")
+
+
+@api.get("/table/<tid>/download")
+def table_download(tid):
+    tb = _table_by_id(tid)
+    lang = _lang(request.args.get("lang") or tb.get("lang"))
+    fmt = request.args.get("fmt", "md")
+    ps = tb.get("papers", [])
+    if fmt == "md":
+        body, mime, ext = table.to_markdown(tb, ps, lang).encode("utf-8"), "text/markdown; charset=utf-8", "md"
+    elif fmt == "xlsx":
+        body, ext = table.to_xlsx(tb, ps, lang), "xlsx"
+        mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    elif fmt == "pdf":
+        body = _make_pdf(request.host_url.rstrip("/") + f"/api/sci/table/{tid}/print?lang={lang}")
+        if body is None:     # no Edge/Chrome to make the file: open the print dialog instead (Save as PDF)
+            return Response("<script>parent.sciPdfFallback && parent.sciPdfFallback()</script>", mimetype="text/html")
+        mime, ext = "application/pdf", "pdf"
+    else:
+        abort(400)
+    name = _table_name(tb, ext)
+    return Response(body, mimetype=mime, headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
 # --------------------------------------------------------------------------- compare two papers

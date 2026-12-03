@@ -421,3 +421,14 @@ Object.assign(I18N.hi, {
   "tbl.summary": "वे कैसे भिन्न हैं", "tbl.choose": "कब कौन-सा चुनें",
   "tbl.copyMd": "Markdown के रूप में कॉपी", "tbl.copyXl": "Excel के लिए कॉपी", "tbl.remake": "फिर से बनाएँ"
 });
+
+Object.assign(I18N.en, {
+  "tbl.download": "Download:", "tbl.pdfMaking": "Making the PDF… a save dialog will open.",
+  "tbl.pdfPrint": "Choose \"Save as PDF\" in the print dialog.",
+  "tbl.dlRemake": "This table was made before downloads were added. Press Make again."
+});
+Object.assign(I18N.hi, {
+  "tbl.download": "डाउनलोड:", "tbl.pdfMaking": "PDF बन रही है… सेव करने की विंडो खुलेगी।",
+  "tbl.pdfPrint": "प्रिंट विंडो में \"Save as PDF\" चुनें।",
+  "tbl.dlRemake": "यह तालिका डाउनलोड सुविधा से पहले बनी थी। फिर से बनाएँ दबाएँ।"
+});

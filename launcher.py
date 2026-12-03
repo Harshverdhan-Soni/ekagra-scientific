@@ -164,6 +164,10 @@ def main():
     # 1) native window: splash first, engine loads behind it
     try:
         import webview
+        try:   # let "Download" buttons save files (pywebview shows a Save As dialog)
+            webview.settings["ALLOW_DOWNLOADS"] = True
+        except Exception:  # noqa: BLE001  (older pywebview: downloads work by default)
+            pass
         theme = chosen_theme()
         win_opts = dict(html=splash_html(theme), width=1400, height=900, min_size=(900, 600),
                         background_color=THEME_COLORS[theme]["bg"], text_select=True, zoomable=True)

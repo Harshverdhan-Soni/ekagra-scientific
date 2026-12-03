@@ -965,17 +965,37 @@
       <div class="tbl-sum"><h3>${esc(t("tbl.summary"))}</h3><p>${renderMath(tb.summary)}</p>
         ${tb.choose.length ? `<h3>${esc(t("tbl.choose"))}</h3><ul>${tb.choose.map(c => `<li>${renderMath(c)}</li>`).join("")}</ul>` : ""}
         <p class="hint small">${esc(t("rm.by", { n: tb.by, d: fmtDate(tb.created) }))}${tb.rows.some(r => (r.flags || []).some(f => f.length)) ? " · " + esc(t("tbl.flagNote")) : ""}</p>
-        <div class="rc-acts"><button class="btn-ghost small" id="tblMd">${esc(t("tbl.copyMd"))}</button>
-          <button class="btn-ghost small" id="tblXl">${esc(t("tbl.copyXl"))}</button>
+        <div class="rc-acts"><span class="hint small dl-lab">${esc(t("tbl.download"))}</span>
+          <button class="btn-ghost small" data-dl="pdf">PDF</button>
+          <button class="btn-ghost small" data-dl="xlsx">Excel</button>
+          <button class="btn-ghost small" data-dl="md">Markdown</button>
           <button class="btn-ghost small" id="tblRe">${esc(t("tbl.remake"))}</button></div></div>`;
-    $("#tblMd").addEventListener("click", () => copyText(tb.markdown));
-    $("#tblXl").addEventListener("click", () => {
-      const cell = (c) => `"${String(c).replace(/"/g, '""')}"`;
-      const lines = [["", ...tb.papers.map(p => p.title)], ...tb.rows.map(r => [r.core ? t("tbl.h." + r.key) : r.label, ...r.cells])];
-      copyText(lines.map(l => l.map(cell).join("\t")).join("\n"));
-    });
+    $$("#tblOut [data-dl]").forEach(b => b.addEventListener("click", () => downloadTable(b.dataset.dl, b)));
     $("#tblRe").addEventListener("click", () => makeTable(true));
   }
+  // Downloads go through a hidden frame, so the app page never navigates away.
+  function dlFrame() {
+    let f = $("#dlFrame");
+    if (!f) { f = document.createElement("iframe"); f.id = "dlFrame"; f.hidden = true; f.setAttribute("aria-hidden", "true"); document.body.appendChild(f); }
+    return f;
+  }
+  function tableLang() { return state.lang === "hi" ? "hi" : "en"; }
+  function downloadTable(fmt, btn) {
+    const tb = tbl.result; if (!tb) return;
+    if (!tb.id) { toast(t("tbl.dlRemake")); return; }
+    const url = `/api/sci/table/${tb.id}/download?fmt=${fmt}&lang=${tableLang()}`;
+    if (fmt === "pdf") {
+      toast(t("tbl.pdfMaking"), 6000);
+      if (btn) { btn.disabled = true; setTimeout(() => { btn.disabled = false; }, 4000); }
+    }
+    dlFrame().src = url + "&_=" + Date.now();
+  }
+  // No Edge/Chrome to write the PDF: open the print dialog, where "Save as PDF" is offered.
+  window.sciPdfFallback = function () {
+    const tb = tbl.result; if (!tb) return;
+    toast(t("tbl.pdfPrint"), 6000);
+    dlFrame().src = `/api/sci/table/${tb.id}/print?lang=${tableLang()}&auto=1`;
+  };
   $("#tblOut").addEventListener("click", (e) => {
     const op = e.target.closest("[data-open]"); if (op) { openPaper(op.dataset.open); return; }
     const ad = e.target.closest("[data-tadd]");
