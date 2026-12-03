@@ -184,3 +184,23 @@ Object.assign(I18N.hi, {
   "about.file": "फ़ाइल", "about.noAbstract": "इस पेपर का सार नहीं मिला।",
   "about.src.arXiv": "arXiv", "about.src.Crossref": "Crossref (DOI से)", "about.src.PDF": "स्वयं PDF"
 });
+
+/* Maths in abstracts, resizable reader, Hide PDF */
+Object.assign(I18N.en, {
+  "paper.hidePdf": "Hide PDF", "paper.showPdf": "Show PDF",
+  "paper.gutter": "Drag to resize. Double-click to reset. Drag to the left edge to hide the PDF.",
+  "about.mathBusy": "Restoring the maths with {n}…",
+  "about.mathRestored": "Maths restored by {n} from the PDF text (wording checked unchanged).",
+  "about.mathOriginal": "Showing the text exactly as read from the PDF.",
+  "about.showOriginal": "Show original", "about.showRestored": "Show restored maths",
+  "about.mathFail": "The maths could not be restored right now; it will be tried again next time."
+});
+Object.assign(I18N.hi, {
+  "paper.hidePdf": "PDF छिपाएँ", "paper.showPdf": "PDF दिखाएँ",
+  "paper.gutter": "आकार बदलने के लिए खींचें। रीसेट के लिए डबल-क्लिक करें। PDF छिपाने के लिए बाएँ किनारे तक खींचें।",
+  "about.mathBusy": "{n} से गणितीय अभिव्यक्तियाँ ठीक की जा रही हैं…",
+  "about.mathRestored": "गणितीय अभिव्यक्तियाँ {n} ने PDF टेक्स्ट से ठीक कीं (शब्द बिना बदलाव के जाँचे गए)।",
+  "about.mathOriginal": "PDF से पढ़ा गया मूल टेक्स्ट दिखाया जा रहा है।",
+  "about.showOriginal": "मूल दिखाएँ", "about.showRestored": "ठीक किया गया गणित दिखाएँ",
+  "about.mathFail": "अभी गणित ठीक नहीं हो सका; अगली बार फिर प्रयास होगा।"
+});

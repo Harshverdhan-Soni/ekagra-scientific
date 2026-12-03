@@ -6,6 +6,7 @@ is specific to research papers. Pages live under /scientific/, APIs under /api/s
 """
 from __future__ import annotations
 
+import json
 from datetime import datetime
 from pathlib import Path
 
@@ -13,7 +14,7 @@ from flask import Blueprint, Response, abort, jsonify, render_template, request,
 
 from . import papers
 
-SCI_VERSION = "0.3"
+SCI_VERSION = "0.4"
 
 # Scientific-only settings (stored in the same .env as ekagra's).
 SECRET_KEYS = {"SEMANTIC_SCHOLAR_API_KEY"}
@@ -119,7 +120,7 @@ def papers_arxiv():
 
 @api.get("/papers/<pid>")
 def paper_get(pid):
-    p = _store().get(pid)
+    p = _store().refresh_text(pid)       # papers saved by an older text extraction are re-read once
     if not p:
         return jsonify(error="Paper not found."), 404
     # The page text is for the AI features (notes, Q&A, roadmap); the UI does not show it.
@@ -137,6 +138,68 @@ def paper_pdf(pid):
                      download_name=p.get("filename") or f"{pid}.pdf", conditional=True)
 
 
+PROVIDER_NAMES = {"gemini": "Gemini", "groq": "Groq", "ollama": "Ollama", "anthropic": "Claude"}
+
+
+@api.post("/papers/<pid>/abstract")
+def paper_abstract(pid):
+    """Abstract with its maths as LaTeX. arXiv abstracts already carry LaTeX; abstracts copied
+    out of a PDF get their notation restored by the AI, and are kept only if the wording is unchanged."""
+    st = _store()
+    p = st.get(pid)
+    if not p:
+        return jsonify(error="Paper not found."), 404
+    if p.get("abstract_fmt") or not p.get("abstract"):
+        return jsonify(paper=p)
+    if p.get("meta_from") == "arXiv" or not papers.needs_math(p["abstract"]):
+        return jsonify(paper=st.update(pid, abstract_tex=p["abstract"], abstract_fmt="source"))
+    who = PROVIDER_NAMES.get(_host["provider"](), "the AI")
+    pages = st.pages(pid)
+    try:
+        tex, status = papers.format_abstract(p["abstract"], pages[0] if pages else "", _host["llm"])
+    except Exception as e:  # noqa: BLE001  busy / quota / no key: show the plain abstract, try again next time
+        return jsonify(paper=p, error=_host["busy_msg"](e), provider=who)
+    return jsonify(paper=st.update(pid, abstract_tex=tex, abstract_fmt=status, abstract_by=who))
+
+
+# --------------------------------------------------------------------------- layout preferences
+PREF_KEYS = {"split": (float, 20.0, 85.0), "pdf_hidden": (bool, None, None)}
+
+
+def _prefs_path() -> Path:
+    return _host["cache_dir"] / "sci" / "prefs.json"
+
+
+def _load_prefs() -> dict:
+    try:
+        return json.loads(_prefs_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+@api.get("/prefs")
+def prefs_get():
+    return jsonify(_load_prefs())
+
+
+@api.post("/prefs")
+def prefs_post():
+    b = request.get_json(force=True) or {}
+    prefs = _load_prefs()
+    for k, (kind, lo, hi) in PREF_KEYS.items():
+        if k in b:
+            try:
+                v = kind(b[k])
+            except (TypeError, ValueError):
+                continue
+            if kind is float:
+                v = round(min(max(v, lo), hi), 1)
+            prefs[k] = v
+    _prefs_path().parent.mkdir(parents=True, exist_ok=True)
+    _prefs_path().write_text(json.dumps(prefs), encoding="utf-8")
+    return jsonify(prefs)
+
+
 @api.delete("/papers/<pid>")
 def paper_delete(pid):
     if not _store().get(pid):
@@ -145,11 +208,13 @@ def paper_delete(pid):
     return jsonify(ok=True)
 
 
-def init_app(app, *, cfg, save_env, version, remember_mode, cache_dir):
-    """Called once by app.py. The host passes its helpers in, so this module
-    never imports app.py (which may be running as __main__)."""
+def init_app(app, *, cfg, save_env, version, remember_mode, cache_dir, llm, busy_msg, provider):
+    """Called once by app.py. The host passes its helpers in (settings, the AI call with its
+    provider fallback, busy messages), so this module never imports app.py (which may be running
+    as __main__)."""
     _host.update(cfg=cfg, save_env=save_env, version=version, remember_mode=remember_mode,
-                 store=papers.Store(cache_dir))
+                 store=papers.Store(cache_dir), cache_dir=Path(cache_dir),
+                 llm=llm, busy_msg=busy_msg, provider=provider)
     app.config.setdefault("MAX_CONTENT_LENGTH", papers.MAX_PDF_BYTES + 1024 * 1024)
     app.register_blueprint(bp)
     app.register_blueprint(api)

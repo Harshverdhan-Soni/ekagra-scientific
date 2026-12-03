@@ -107,6 +107,10 @@ The paper is saved on this computer with its text, page by page. Its title, auth
 (arXiv links, or uploaded PDFs carrying an arXiv stamp), from Crossref (a DOI on the first page), or else from the PDF itself.
 Open a paper to read the PDF beside a side panel: **About** (abstract, authors, venue, arXiv and DOI links) now, and
 **Roadmap**, **Notes** and **Ask** as they arrive. The extracted page text is kept for those AI features; it is not shown.
+Drag the divider between the PDF and the panel to resize (double-click resets), or **Hide PDF** to give the
+panel the full width; both are remembered. Maths is rendered with KaTeX and highlighted. Abstracts copied out of a
+PDF have their maths restored by the AI once per paper, kept only if every word and figure is unchanged
+(**Show original** is always available); arXiv abstracts already carry LaTeX.
 Scanned PDFs with no text layer are flagged (OCR comes later).
 
 Saved papers live in `cache/sci/papers/<id>/` (`paper.pdf`, `pages.json`, `meta.json`) and are listed in

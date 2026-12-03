@@ -251,3 +251,32 @@ a.btn-ghost{text-decoration:none;color:var(--ink);display:inline-flex;align-item
   .pdfpane{height:70vh}
   .sidepane{max-height:80vh}
 }
+
+/* ===================== resizable reader, hide PDF, maths ===================== */
+.reader{grid-template-columns:minmax(0,62fr) 14px minmax(300px,38fr);gap:0}
+.gutter{cursor:col-resize;display:flex;align-items:center;justify-content:center;outline:none;touch-action:none}
+.gutter span{width:4px;height:48px;border-radius:3px;background:var(--line);transition:background .12s,height .12s}
+.gutter:hover span,.gutter:focus-visible span,.reader.dragging .gutter span{background:var(--research);height:72px}
+.reader.dragging{cursor:col-resize;user-select:none}
+.reader.dragging iframe{pointer-events:none}        /* the PDF must not swallow the drag */
+.reader.nopdf{grid-template-columns:minmax(0,1fr)!important}
+.reader.nopdf .pdfpane,.reader.nopdf .gutter{display:none}
+.reader.nopdf .sidepane .sp-body{display:flex;justify-content:center}
+.reader.nopdf .sp-pane{width:100%;max-width:900px}
+#pTogglePdf[aria-pressed="true"]{border-color:var(--research);color:var(--sci)}
+
+/* maths: rendered with KaTeX and clearly marked */
+.mth{background:color-mix(in srgb,var(--research) 11%,transparent);border-radius:5px;padding:1px 4px;margin:0 1px;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--research) 22%,transparent);white-space:nowrap}
+.mth .katex{font-size:1.04em}
+.mth.disp{display:block;white-space:normal;padding:8px 12px;margin:10px 0;overflow-x:auto;text-align:center}
+.mth.raw{font-family:var(--f-mono);font-size:.92em}
+.abs-note{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:-12px 0 20px;font-size:12.5px;color:var(--muted)}
+.abs-note .btn-link{font-size:12.5px;padding:0}
+.abs-note .spin{width:12px;height:12px;border:2px solid var(--line);border-top-color:var(--research);border-radius:50%;animation:spin .8s linear infinite;display:inline-block}
+@media (max-width:980px){
+  .reader{grid-template-columns:1fr!important}
+  .gutter{display:none}
+}
+.reader.nopdf .sp-tabs{justify-content:center}
+.reader.nopdf .sp-tab{flex:0 1 190px}

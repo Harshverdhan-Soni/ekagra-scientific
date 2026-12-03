@@ -58,9 +58,30 @@ def clean_doi(d: str) -> str:
 
 
 # --------------------------------------------------------------------------- text extraction
+TEXT_VERSION = 2          # bump when extraction improves; older papers are re-read when opened
+
+LINE_HYPHEN = re.compile(r"([A-Za-z][A-Za-z'-]*)-\n([a-z][A-Za-z]*)")
+SUFFIX = re.compile(r"^(tion|tions|ation|ations|tation|tations|cation|cations|ization|izations|isation|ically|tional|ing|ings|ment|ments|ity|ities|ness|ance|ances|ence|ences|ous|ive|ives|"
+                    r"ize|ized|izes|ise|ised|ism|ist|ists|able|ible|ably|ally|ual|ial|ed|ly|er|ers|est|al|als|ic|ics|"
+                    r"ure|ures|age|ant|ants|ent|ents|ory|ary|ies)$")
+
+
+def fix_hyphens(pages: list[str]) -> list[str]:
+    """Words broken across lines ("multi-\nmodal", "end-to-\nend"). Re-join only when the paper
+    itself spells the word unbroken somewhere, or the second part is a word ending ("-tion");
+    otherwise keep the hyphen, which is right for compounds like "provenance-rich"."""
+    vocab = {w.lower() for p in pages for w in re.findall(r"[A-Za-z]{3,}", LINE_HYPHEN.sub(" ", p))}
+
+    def join(m):
+        a, b = m.group(1), m.group(2)
+        if "-" not in a and ((a + b).lower() in vocab or SUFFIX.match(b.lower())):
+            return a + b
+        return f"{a}-{b}"
+    return [LINE_HYPHEN.sub(join, p) for p in pages]
+
+
 def _tidy(text: str) -> str:
     text = text.replace("\x00", "").replace("\r", "")
-    text = re.sub(r"(\w)-\n(\w)", r"\1\2", text)          # re-join words split at line ends
     text = re.sub(r"[ \t]+\n", "\n", text)
     text = re.sub(r"\n{3,}", "\n\n", text)
     return text.strip()
@@ -83,7 +104,7 @@ def extract_pages(pdf: bytes) -> list[str]:
                 if pages and not pages[-1].strip():
                     pages.pop()
                 if pages:
-                    return [_tidy(p) for p in pages]
+                    return fix_hyphens([_tidy(p) for p in pages])
         except (OSError, subprocess.SubprocessError):
             pass
         finally:
@@ -102,7 +123,7 @@ def extract_pages(pdf: bytes) -> list[str]:
             pages.append(_tidy(page.extract_text() or ""))
         except Exception:  # noqa: BLE001  (one bad page should not lose the paper)
             pages.append("")
-    return pages
+    return fix_hyphens(pages)
 
 
 def pdf_info(pdf: bytes) -> dict:
@@ -153,6 +174,64 @@ def guess_abstract(pages: list[str]) -> str:
     if not m:
         return ""
     return re.sub(r"\s+", " ", m.group(1)).strip()
+
+
+# --------------------------------------------------------------------------- maths in abstracts
+MATH_HINT = re.compile(r"[=<>≤≥≈∑∏∫√∞±×÷∈∉∀∃∂∇λμσθαβγδεπφψωΩΔΣ^_|]|\bO\(|\b\d\s+\d\s*\(|\d/[a-z]\b|\b[a-z]\s*\(\s*[a-z]")
+TEX_IN = re.compile(r"\$\$.+?\$\$|\$[^$]+\$|\\\(.+?\\\)|\\\[.+?\\\]", re.S)
+
+MATH_SYSTEM = """You repair text copied out of a research paper's PDF. Copying from a PDF breaks mathematical
+notation: superscripts and subscripts fall onto the line, fractions turn into "1 2", symbols lose their spacing.
+Your only job is to restore that notation.
+
+Rules:
+- Keep every word, number and sentence exactly as written, in the same order. Do not summarise, explain,
+  translate, correct or add anything.
+- Write every mathematical expression as LaTeX between single dollar signs, for example
+  $O(|V|^2 \\log |V|)$ or $\\frac{1}{2}(1 - 1/e)$. A lone variable or symbol used as maths (k, n, ε) also goes
+  in dollar signs.
+- Plain numbers, percentages, years, and names of models, methods and datasets stay as plain text.
+- Use the first page (given for context) to see how an expression is really written.
+- Output only the repaired abstract: no title, quotes, notes or preamble."""
+
+
+def needs_math(text: str) -> bool:
+    return bool(MATH_HINT.search(text or ""))
+
+
+def _content_words(text: str) -> list[str]:
+    plain = TEX_IN.sub(" ", text)
+    return [w.lower() for w in re.findall(r"[A-Za-z]{3,}", plain.replace("-", " "))]
+
+
+def _numbers(text: str) -> set[str]:
+    return set(re.findall(r"\d+(?:\.\d+)?%?", TEX_IN.sub(" ", text)))
+
+
+def same_wording(original: str, repaired: str) -> bool:
+    """True when the repair kept the author's words and numbers (only notation changed)."""
+    from collections import Counter
+    a, b = Counter(_content_words(original)), Counter(_content_words(repaired))
+    total = max(sum(a.values()), sum(b.values()), 1)
+    overlap = sum((a & b).values()) / total
+    # every decimal number or percentage of the original must survive somewhere in the repair
+    must = {n for n in _numbers(original) if "." in n or n.endswith("%")}
+    have = set(re.findall(r"\d+(?:\.\d+)?%?", repaired))
+    length_ok = 0.8 <= len(repaired) / max(len(original), 1) <= 1.35
+    return overlap >= 0.9 and must <= have and length_ok
+
+
+def format_abstract(abstract: str, first_page: str, llm) -> tuple[str, str]:
+    """-> (abstract with LaTeX maths, "ai") or (original, "kept") if the AI changed the wording."""
+    prompt = (f"First page of the paper, for context:\n<page>\n{first_page[:6000]}\n</page>\n\n"
+              f"Abstract to repair:\n<abstract>\n{abstract}\n</abstract>")
+    out = llm(MATH_SYSTEM, prompt, max_tokens=2500).strip()
+    out = re.sub(r"^```\w*\s*|\s*```$", "", out).strip()
+    out = re.sub(r"^<abstract>\s*|\s*</abstract>$", "", out).strip().strip('"').strip()
+    out = re.sub(r"^(abstract\s*[—:.-]\s*)", "", out, flags=re.I)
+    if out and same_wording(abstract, out):
+        return out, "ai"
+    return abstract, "kept"
 
 
 # --------------------------------------------------------------------------- remote metadata
@@ -291,13 +370,43 @@ class Store:
                 **{k: v for k, v in meta.items() if v not in (None, "", [])},
                 "pages": len(pages), "chars": chars, "size": len(pdf),
                 "scanned": bool(pages) and chars / len(pages) < SCANNED_CHARS_PER_PAGE,
-                "added": datetime.now().isoformat(timespec="seconds"),
+                "added": datetime.now().isoformat(timespec="seconds"), "text_v": TEXT_VERSION,
             }
             meta["id"] = pid
             (d / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
             items = [p for p in self._load() if p["id"] != pid] + [meta]
             self._save(items)
             return meta
+
+    def update(self, pid: str, **fields) -> dict | None:
+        with self.lock:
+            items = self._load()
+            for i, p in enumerate(items):
+                if p["id"] == pid:
+                    items[i] = {**p, **fields}
+                    self._save(items)
+                    (self.folder(pid) / "meta.json").write_text(json.dumps(items[i], ensure_ascii=False, indent=1),
+                                                                encoding="utf-8")
+                    return items[i]
+        return None
+
+    def refresh_text(self, pid: str) -> dict | None:
+        """Re-read a paper saved by an older version of the text extraction."""
+        p = self.get(pid)
+        if not p or p.get("text_v", 1) >= TEXT_VERSION:
+            return p
+        try:
+            pages = extract_pages((self.folder(pid) / "paper.pdf").read_bytes())
+        except Exception:  # noqa: BLE001
+            return self.update(pid, text_v=TEXT_VERSION)
+        (self.folder(pid) / "pages.json").write_text(json.dumps(pages, ensure_ascii=False), encoding="utf-8")
+        chars = sum(len(x) for x in pages)
+        fields = {"text_v": TEXT_VERSION, "chars": chars, "pages": len(pages),
+                  "scanned": bool(pages) and chars / len(pages) < SCANNED_CHARS_PER_PAGE}
+        if p.get("meta_from") == "PDF":
+            fields["abstract"] = guess_abstract(pages) or p.get("abstract", "")
+            fields.update(abstract_tex="", abstract_fmt="", abstract_by="")
+        return self.update(pid, **fields) if fields else p
 
     def delete(self, pid: str) -> bool:
         with self.lock:

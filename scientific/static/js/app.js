@@ -4,8 +4,29 @@
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  // Maths: $...$, $$...$$, \(...\), \[...\] rendered with KaTeX and marked; everything else escaped.
+  const MATH_RE = /\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|(?<![\\$\w])\$(?!\s)([^$\n]+?)(?<!\s)\$(?![\w$])/g;
+  function renderMath(text) {
+    text = String(text ?? "");
+    let out = "", last = 0;
+    for (const m of text.matchAll(MATH_RE)) {
+      out += esc(text.slice(last, m.index));
+      const display = m[1] !== undefined || m[2] !== undefined;
+      const tex = (m[1] ?? m[2] ?? m[3] ?? m[4]).trim();
+      let html = null;
+      try {
+        if (window.katex) html = katex.renderToString(tex, { displayMode: display, throwOnError: false, strict: "ignore", output: "html" });
+      } catch { html = null; }
+      out += html ? `<span class="mth${display ? " disp" : ""}" title="${esc(tex)}">${html}</span>`
+                  : `<span class="mth raw">${esc(tex)}</span>`;
+      last = m.index + m[0].length;
+    }
+    return out + esc(text.slice(last));
+  }
+  window.sciRenderMath = renderMath;   // notes, answers and roadmap use the same renderer
   const state = { lang: (window.SCI && SCI.ui) || "en", settings: null, papers: [], view: "home",
-                  paper: null, lastAdd: null };
+                  paper: null, lastAdd: null, split: 62, pdfHidden: false,
+                  absOriginal: false, absTried: {}, absBusy: false, absError: "" };
 
   const PROVIDER_NAMES = { gemini: "Gemini", groq: "Groq", ollama: "Ollama (local)", anthropic: "Claude" };
   const ARXIV_LIKE = /arxiv\.org\/(abs|pdf|html)\/|^\s*(arxiv:\s*)?(\d{4}\.\d{4,5}(v\d+)?|[a-z-]+(\.[A-Za-z]{2})?\/\d{7}(v\d+)?)\s*$/i;
@@ -55,6 +76,7 @@
     renderAiChip();
     renderPapers();
     if (state.paper) renderPaperHead();
+    if (typeof updatePdfToggle === "function") updatePdfToggle();
   }
   $("#langBtn").addEventListener("click", () => {
     applyLang(state.lang === "hi" ? "en" : "hi");
@@ -192,7 +214,7 @@
   async function openPaper(id) {
     let d;
     try { d = await api(`/api/sci/papers/${id}`); } catch { toast(t("toast.genericFail")); return; }
-    state.paper = d.paper;
+    state.paper = d.paper; state.absOriginal = false; state.absError = "";
     renderPaperHead();
     showPane("about");
     showView("paper");
@@ -227,9 +249,35 @@
     row("about.from", esc(t("about.src." + (p.meta_from || "PDF"))));
     if (p.source === "upload") row("about.file", esc(p.filename));
     $("#aboutPane").innerHTML = `<div class="about">
-      <h4>${esc(t("paper.abstract"))}</h4>
-      ${p.abstract ? `<p class="abs">${esc(p.abstract)}</p>` : `<p class="abs none">${esc(t("about.noAbstract"))}</p>`}
+      <h4>${esc(t("paper.abstract"))}</h4>${abstractHTML(p)}
       <h4>${esc(t("about.details"))}</h4><dl>${rows.join("")}</dl></div>`;
+    const sw = $("#absSwitch");
+    if (sw) sw.addEventListener("click", () => { state.absOriginal = !state.absOriginal; renderAbout(); });
+    ensureAbstract(p);
+  }
+  function abstractHTML(p) {
+    if (!p.abstract) return `<p class="abs none">${esc(t("about.noAbstract"))}</p>`;
+    const restored = p.abstract_fmt === "ai" && p.abstract_tex;
+    const text = restored && !state.absOriginal ? p.abstract_tex : (p.abstract_tex && p.abstract_fmt === "source" ? p.abstract_tex : p.abstract);
+    let note = "";
+    if (state.absBusy) note = `<span class="spin" aria-hidden="true"></span>${esc(t("about.mathBusy", { n: PROVIDER_NAMES[state.settings?.provider] || "AI" }))}`;
+    else if (restored) note = `<span>${esc(t(state.absOriginal ? "about.mathOriginal" : "about.mathRestored", { n: p.abstract_by || "AI" }))}</span>
+        <button class="btn-link" id="absSwitch">${esc(t(state.absOriginal ? "about.showRestored" : "about.showOriginal"))}</button>`;
+    else if (state.absError) note = `<span>${esc(t("about.mathFail"))} ${esc(state.absError)}</span>`;
+    return `<p class="abs">${renderMath(text)}</p>${note ? `<p class="abs-note">${note}</p>` : ""}`;
+  }
+  // Ask the server once per paper (per session) to put the abstract's maths into LaTeX.
+  async function ensureAbstract(p) {
+    if (!p.abstract || p.abstract_fmt || state.absTried[p.id] || state.absBusy) return;
+    state.absTried[p.id] = true; state.absBusy = true; state.absError = "";
+    renderAbout();
+    try {
+      const d = await api(`/api/sci/papers/${p.id}/abstract`, {});
+      if (d.error) state.absError = d.error;
+      if (state.paper && state.paper.id === p.id) state.paper = d.paper;
+    } catch { state.absError = ""; }
+    state.absBusy = false;
+    if (state.paper && state.paper.id === p.id) renderAbout();
   }
   function showPane(name) {
     $$(".sp-tab").forEach(b => { const on = b.dataset.pane === name; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
@@ -240,6 +288,65 @@
   $("#pDelete").addEventListener("click", () => state.paper && deletePaper(state.paper.id));
   // Page links in notes and answers (step 4) call this to turn the PDF to page n.
   window.sciShowPage = (n) => { if (state.paper) $("#pdfFrame").src = `/api/sci/papers/${state.paper.id}/pdf?p=${n}#page=${n}`; };
+
+  // ---------- Resizable divider and Hide PDF (remembered between sessions) ----------
+  const reader = $(".reader"), gutter = $("#gutter");
+  let prefsTimer;
+  function savePrefs() {
+    clearTimeout(prefsTimer);
+    prefsTimer = setTimeout(() => api("/api/sci/prefs", { split: state.split, pdf_hidden: state.pdfHidden }).catch(() => {}), 400);
+  }
+  function applySplit(v) {
+    state.split = Math.min(85, Math.max(20, Math.round(v * 10) / 10));
+    reader.style.gridTemplateColumns = `minmax(0,${state.split}fr) 14px minmax(300px,${100 - state.split}fr)`;
+    gutter.setAttribute("aria-valuenow", Math.round(state.split));
+  }
+  function updatePdfToggle() {
+    const h = state.pdfHidden, b = $("#pTogglePdf");
+    b.setAttribute("aria-pressed", h);
+    $("#pToggleText").textContent = t(h ? "paper.showPdf" : "paper.hidePdf");
+    $("#pToggleIcon").textContent = h ? "▣" : "◧";
+  }
+  function setPdfHidden(h, save = true) {
+    state.pdfHidden = !!h;
+    reader.classList.toggle("nopdf", state.pdfHidden);
+    updatePdfToggle();
+    if (save) savePrefs();
+  }
+  $("#pTogglePdf").addEventListener("click", () => {
+    if (state.pdfHidden && state.split < 30) applySplit(62);
+    setPdfHidden(!state.pdfHidden);
+  });
+  gutter.setAttribute("aria-valuemin", "20"); gutter.setAttribute("aria-valuemax", "85");
+  gutter.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    gutter.setPointerCapture(e.pointerId);
+    reader.classList.add("dragging");
+    const cs = getComputedStyle(reader), rect = reader.getBoundingClientRect();
+    const left = rect.left + parseFloat(cs.paddingLeft), width = rect.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const move = (ev) => {
+      const pct = (ev.clientX - left) / width * 100;
+      if (pct < 12) { end(); setPdfHidden(true); return; }      // dragged to the edge: hide the PDF
+      applySplit(pct);
+    };
+    const end = () => {
+      reader.classList.remove("dragging");
+      gutter.removeEventListener("pointermove", move);
+      gutter.removeEventListener("pointerup", end);
+      gutter.removeEventListener("pointercancel", end);
+      savePrefs();
+    };
+    gutter.addEventListener("pointermove", move);
+    gutter.addEventListener("pointerup", end);
+    gutter.addEventListener("pointercancel", end);
+  });
+  gutter.addEventListener("dblclick", () => { applySplit(62); savePrefs(); });
+  gutter.addEventListener("keydown", (e) => {
+    const step = { ArrowLeft: -3, ArrowRight: 3 }[e.key];
+    if (step) { e.preventDefault(); applySplit(state.split + step); savePrefs(); }
+    if (e.key === "Home") { applySplit(20); savePrefs(); }
+    if (e.key === "End") { applySplit(85); savePrefs(); }
+  });
 
   // ---------- Adding a paper (upload or arXiv), with progress ----------
   const STEPS = { upload: ["extract", "meta", "save"], arxiv: ["fetch", "download", "extract", "save"] };
@@ -397,4 +504,8 @@
   applyLang(state.lang);
   refreshSettings();
   loadPapers();
+  api("/api/sci/prefs").then(pr => {
+    if (pr.split) applySplit(pr.split);
+    setPdfHidden(!!pr.pdf_hidden, false);
+  }).catch(() => { applySplit(62); updatePdfToggle(); });
 })();

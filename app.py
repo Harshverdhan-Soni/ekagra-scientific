@@ -1870,7 +1870,7 @@ def post_settings():
 import scientific  # noqa: E402
 
 scientific.init_app(app, cfg=cfg, save_env=save_env, version=APP_VERSION, remember_mode=remember_mode,
-                    cache_dir=CACHE_DIR)
+                    cache_dir=CACHE_DIR, llm=llm, busy_msg=busy_msg, provider=provider)
 
 
 if __name__ == "__main__":

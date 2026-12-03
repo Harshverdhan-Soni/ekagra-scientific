@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{ 'एकाग्र. वैज्ञानिक' if ui == 'hi' else 'ekagra. Scientific' }}</title>
 <link rel="icon" href="{{ url_for('scientific.static', filename='img/logo.svg') }}" type="image/svg+xml">
+<link rel="stylesheet" href="/static/katex/katex.min.css">
 <link rel="stylesheet" href="{{ url_for('scientific.static', filename='css/app.css') }}?v={{ sci_version }}">
+<script src="/static/katex/katex.min.js"></script>
 </head>
 <body>
 
@@ -136,6 +138,7 @@
           <p class="p-meta" id="pMeta"></p>
         </div>
         <div class="p-actions">
+          <button class="btn-ghost" id="pTogglePdf" aria-pressed="false"><span aria-hidden="true" id="pToggleIcon">◧</span> <span id="pToggleText">Hide PDF</span></button>
           <a class="btn-ghost" id="pOpenPdf" target="_blank" rel="noopener" data-i18n="paper.openPdf">Open PDF</a>
           <button class="icon-btn danger" id="pDelete" data-i18n-title="paper.delete" title="Remove from Papers">🗑</button>
         </div>
@@ -144,6 +147,8 @@
     </div>
     <div class="reader">
       <div class="pdfpane"><iframe id="pdfFrame" title="PDF"></iframe></div>
+      <div class="gutter" id="gutter" role="separator" aria-orientation="vertical" tabindex="0"
+           data-i18n-title="paper.gutter" title="Drag to resize. Double-click to reset."><span></span></div>
       <aside class="sidepane">
         <nav class="sp-tabs" role="tablist" aria-label="Paper tools">
           <button class="sp-tab on" role="tab" data-pane="about"><span aria-hidden="true">ⓘ</span> <span data-i18n="pane.about">About</span></button>
