@@ -82,6 +82,8 @@
     if (state.paper && typeof renderNotes === "function" && !nt.busy) renderNotes();
     if (typeof sr !== "undefined" && sr.domains.length) { const v = $("#domOne").value; loadDomains().then(() => { $("#domOne").value = v; }); if (sr.result) renderResults(); }
     if (state.paper && typeof renderAsk === "function" && !ak.busy) renderAsk(true);
+    if (state.paper && typeof renderMyLib === "function") renderMyLib();
+    if (state.view === "library" && typeof renderLibrary === "function") renderLibrary();
   }
   $("#langBtn").addEventListener("click", () => {
     applyLang(state.lang === "hi" ? "en" : "hi");
@@ -144,7 +146,7 @@
     $$(".tab").forEach(b => b.classList.toggle("active", b.dataset.view === tab));
     $$("section.view").forEach(s => { s.hidden = s.dataset.view !== name; });
     if (name === "search" && typeof sr !== "undefined" && sr.result && !sr.busy) renderResults();   // shows papers added since
-    if (name === "library" && typeof loadHistory === "function") loadHistory();
+    if (name === "library" && typeof loadHistory === "function") { loadHistory(); renderLibrary(); }
     if (typeof refreshCompareUI === "function" && state.cmp) refreshCompareUI();
     if (name !== "paper") {
       $("#pdfFrame").removeAttribute("src");
@@ -181,7 +183,7 @@
   function cardHTML(p) {
     const bits = [p.year, t("paper.nPages", { n: p.pages })].filter(Boolean).join(" · ");
     return `<article class="pcard" tabindex="0" data-id="${p.id}">
-      <div class="pc-top">${srcBadge(p)}${p.scanned ? `<span class="src scan">${esc(t("paper.scannedTag"))}</span>` : ""}</div>
+      <div class="pc-top">${srcBadge(p)}${p.scanned ? `<span class="src scan">${esc(t("paper.scannedTag"))}</span>` : ""}${stBadge(p.id)}</div>
       <h3>${esc(p.title || t("paper.untitled"))}</h3>
       <p class="au">${esc(authorsShort(p.authors))}</p>
       <p class="pm">${esc(bits)}</p>
@@ -202,7 +204,9 @@
   }
   async function loadPapers() {
     try { state.papers = (await api("/api/sci/papers")).papers || []; } catch { state.papers = []; }
+    try { setLib(await api("/api/sci/library")); } catch { /* library optional */ }
     renderPapers();
+    if (state.view === "library" && typeof renderLibrary === "function") renderLibrary();
   }
   function onGridClick(e) {
     const cb = e.target.closest("[data-cmp]");
@@ -280,7 +284,12 @@
     row("about.added", esc(fmtDate(p.added)));
     row("about.from", esc(t("about.src." + (p.meta_from || "PDF"))));
     if (p.source === "upload") row("about.file", esc(p.filename));
-    $("#aboutPane").innerHTML = `<div class="about">
+    if (!$("#aboutBody") || $("#aboutPane").dataset.pid !== p.id) {
+      $("#aboutPane").dataset.pid = p.id;
+      $("#aboutPane").innerHTML = `<div id="myLib" class="mylib"></div><div id="aboutBody"></div>`;
+      renderMyLib();
+    }
+    $("#aboutBody").innerHTML = `<div class="about">
       <h4>${esc(t("paper.abstract"))}</h4>${abstractHTML(p)}
       <h4>${esc(t("about.details"))}</h4><dl>${rows.join("")}</dl></div>`;
     const sw = $("#absSwitch");
@@ -673,8 +682,8 @@
     else nt.err = (result && result.error) || t("add.stopped");
     renderNotes();
   }
-  async function copyText(text) {
-    try { await navigator.clipboard.writeText(text); toast(t("nt.copied")); }
+  async function copyText(text, msg) {
+    try { await navigator.clipboard.writeText(text); toast(msg || t("nt.copied")); }
     catch { toast(t("nt.copyFail")); }
   }
 
@@ -1249,6 +1258,226 @@
     showModal($("#vidModal"));
     openVideos($("#vidBody"), x.have ? { pid: x.have } : { item: { title: x.title, authors: x.authors, year: x.year, abstract: x.abstract, doi: x.doi, arxiv: x.arxiv, branches: x.branches } });
   }
+
+  // ---------- Research library (step 6): projects, reading status, tags, notes, BibTeX ----------
+  const STATUS_ICON = { "to-read": "○", reading: "▷", read: "✓" };
+  state.lib = { projects: [], entries: {}, tags: [], statuses: ["to-read", "reading", "read"] };
+  const lf = { kind: "all", id: "", status: "", tag: "", q: "", sort: "added", sel: new Set() };
+  function setLib(d) { if (d && d.entries) state.lib = { ...state.lib, ...d }; }
+  const libEntry = (pid) => state.lib.entries[pid] || { status: "to-read", projects: [], tags: [], note: "" };
+  const projName = (id) => (state.lib.projects.find(p => p.id === id) || {}).name || "";
+  function stBadge(pid) {
+    const e = state.lib && state.lib.entries[pid]; if (!e || e.status === "to-read") return "";
+    return `<span class="st st-${e.status}" title="${esc(t("lib.status"))}">${STATUS_ICON[e.status]} ${esc(t("lib.st." + e.status))}</span>`;
+  }
+  async function libCall(url, body, method) {
+    const r = await fetch(url, { method: method || "POST", headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || t("toast.genericFail"));
+    return d;
+  }
+  async function libUpdate(pid, change) {
+    const d = await libCall(`/api/sci/library/papers/${pid}`, change);
+    state.lib.entries[pid] = d.entry; state.lib.tags = d.tags;
+    const counts = {}; Object.values(state.lib.entries).forEach(e => e.projects.forEach(p => { counts[p] = (counts[p] || 0) + 1; }));
+    state.lib.projects.forEach(p => { p.n = counts[p.id] || 0; });
+    return d.entry;
+  }
+
+  // -- the "My library" block at the top of a paper's About tab
+  function renderMyLib() {
+    const box = $("#myLib"); if (!box || !state.paper) return;
+    const pid = state.paper.id, e = libEntry(pid);
+    const others = state.lib.projects.filter(p => !e.projects.includes(p.id));
+    box.innerHTML = `<div class="ml-row"><span class="ml-k">${esc(t("lib.status"))}</span>
+        <div class="seg" role="radiogroup">${state.lib.statuses.map(st => `<button class="${e.status === st ? "on" : ""}" data-mst="${st}" role="radio" aria-checked="${e.status === st}">${STATUS_ICON[st]} ${esc(t("lib.st." + st))}</button>`).join("")}</div></div>
+      <div class="ml-row"><span class="ml-k">${esc(t("lib.projects"))}</span><div class="chips">
+        ${e.projects.map(id => `<span class="chip pj">${esc(projName(id))}<button data-mrp="${esc(id)}" aria-label="${esc(t("lib.remove"))}">×</button></span>`).join("")}
+        <select class="ml-add" id="mlProj"><option value="">+ ${esc(t("lib.addToProject"))}</option>${others.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}<option value="__new">${esc(t("lib.newProjectDots"))}</option></select></div></div>
+      <div class="ml-row"><span class="ml-k">${esc(t("lib.tags"))}</span><div class="chips">
+        ${e.tags.map(tg => `<span class="chip tg">#${esc(tg)}<button data-mrt="${esc(tg)}" aria-label="${esc(t("lib.remove"))}">×</button></span>`).join("")}
+        <input class="ml-tag" id="mlTag" list="mlTags" placeholder="${esc(t("lib.addTag"))}"><datalist id="mlTags">${state.lib.tags.map(x => `<option value="${esc(x.tag)}">`).join("")}</datalist></div></div>
+      <div class="ml-row col"><span class="ml-k">${esc(t("lib.note"))} <span class="hint small" id="mlSaved"></span></span>
+        <textarea id="mlNote" rows="2" placeholder="${esc(t("lib.notePh"))}">${esc(e.note || "")}</textarea></div>
+      <div class="ml-row"><span class="ml-k">BibTeX</span><button class="btn-ghost small" id="mlBib">${esc(t("lib.showBib"))}</button></div>`;
+    $$("[data-mst]", box).forEach(b => b.addEventListener("click", () => libUpdate(pid, { status: b.dataset.mst }).then(() => { renderMyLib(); renderPapers(); }).catch(er => toast(er.message))));
+    $$("[data-mrp]", box).forEach(b => b.addEventListener("click", () => libUpdate(pid, { remove_projects: [b.dataset.mrp] }).then(renderMyLib).catch(er => toast(er.message))));
+    $$("[data-mrt]", box).forEach(b => b.addEventListener("click", () => libUpdate(pid, { remove_tags: [b.dataset.mrt] }).then(renderMyLib).catch(er => toast(er.message))));
+    $("#mlProj").addEventListener("change", (ev) => {
+      const v = ev.target.value; ev.target.value = "";
+      if (v === "__new") openProjectModal(null, [pid]);
+      else if (v) libUpdate(pid, { add_projects: [v] }).then(renderMyLib).catch(er => toast(er.message));
+    });
+    const tag = $("#mlTag");
+    const addTag = () => { const v = tag.value.trim(); if (!v) return; libUpdate(pid, { add_tags: [v] }).then(() => { renderMyLib(); setTimeout(() => $("#mlTag") && $("#mlTag").focus(), 0); }).catch(er => toast(er.message)); };
+    tag.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === ",") { ev.preventDefault(); addTag(); } });
+    tag.addEventListener("change", () => { if (state.lib.tags.some(x => x.tag === tag.value.trim().toLowerCase())) addTag(); });
+    let timer = null;
+    $("#mlNote").addEventListener("input", (ev) => {
+      clearTimeout(timer); $("#mlSaved").textContent = "…";
+      const val = ev.target.value;
+      timer = setTimeout(() => libUpdate(pid, { note: val }).then(() => { const s2 = $("#mlSaved"); if (s2) s2.textContent = t("lib.saved"); }).catch(er => toast(er.message)), 700);
+    });
+    $("#mlBib").addEventListener("click", () => showBib(`ids=${pid}`, state.paper.title));
+  }
+
+  // -- BibTeX preview / download
+  let bibQuery = "";
+  async function showBib(query, title) {
+    bibQuery = query;
+    $("#bibTitle").textContent = "BibTeX" + (title ? ` · ${title}` : "");
+    $("#bibText").textContent = t("lib.bibMaking"); $("#bibInfo").textContent = "";
+    showModal($("#bibModal"));
+    try {
+      const d = await libCall(`/api/sci/library/bibtex?${query}&view=1`, undefined, "GET");
+      $("#bibText").textContent = d.bibtex;
+      const c = d.counts;
+      $("#bibInfo").textContent = t("lib.bibInfo", { n: d.n, a: c.publisher, b: c.arxiv, c: c.built });
+    } catch (er) { $("#bibText").textContent = er.message; }
+  }
+  $("#bibCopy").addEventListener("click", () => copyText($("#bibText").textContent, t("lib.bibCopied")));
+  $("#bibDl").addEventListener("click", () => { dlFrame().src = `/api/sci/library/bibtex?${bibQuery}&_=${Date.now()}`; });
+
+  // -- New / rename project
+  let prEditing = null, prPapers = [];
+  function openProjectModal(pr, papers = []) {
+    prEditing = pr; prPapers = papers;
+    const f = $("#prForm"); f.name.value = pr ? pr.name : ""; f.description.value = pr ? (pr.description || "") : "";
+    $("#prTitle").textContent = t(pr ? "lib.renameProjectT" : "lib.newProjectT");
+    $("#prHint").hidden = !papers.length; $("#prHint").textContent = t("lib.prWith", { n: papers.length });
+    showModal($("#prModal")); setTimeout(() => f.name.focus(), 30);
+  }
+  async function saveProject(ev) {
+    if (ev) ev.preventDefault();
+    const f = $("#prForm"), body = { name: f.name.value, description: f.description.value };
+    try {
+      let d;
+      if (prEditing) d = await libCall(`/api/sci/library/projects/${prEditing.id}`, body, "PATCH");
+      else {
+        d = await libCall("/api/sci/library/projects", { ...body, papers: prPapers });
+        if (state.view === "library") { lf.kind = "project"; lf.id = d.project.id; lf.sel.clear(); }
+      }
+      setLib(d); hideModal(); toast(t(prEditing ? "lib.renamed" : "lib.created"));
+      if (state.view === "paper") renderMyLib(); else renderLibrary();
+      renderPapers();
+    } catch (er) { toast(er.message); }
+  }
+  $("#prSave").addEventListener("click", saveProject);
+  $("#prForm").addEventListener("submit", saveProject);
+  $("#prNew").addEventListener("click", () => openProjectModal(null, []));
+
+  // -- Library page
+  $$(".lib-tabs [data-lt]").forEach(b => b.addEventListener("click", () => {
+    $$(".lib-tabs [data-lt]").forEach(x => x.classList.toggle("on", x === b));
+    $("#libPapers").hidden = b.dataset.lt !== "papers"; $("#libComps").hidden = b.dataset.lt !== "comps";
+  }));
+  function libVisible() {
+    const q = lf.q.toLowerCase();
+    let ps = state.papers.filter(p => {
+      const e = libEntry(p.id);
+      if (lf.kind === "unfiled" && e.projects.length) return false;
+      if (lf.kind === "project" && !e.projects.includes(lf.id)) return false;
+      if (lf.status && e.status !== lf.status) return false;
+      if (lf.tag && !e.tags.includes(lf.tag)) return false;
+      if (q && ![p.title, (p.authors || []).join(" "), p.venue, e.tags.join(" "), e.note].join(" ").toLowerCase().includes(q)) return false;
+      return true;
+    });
+    const order = { reading: 0, "to-read": 1, read: 2 };
+    if (lf.sort === "title") ps.sort((a, b) => (a.title || "").localeCompare(b.title || ""));
+    else if (lf.sort === "year") ps.sort((a, b) => (b.year || 0) - (a.year || 0));
+    else if (lf.sort === "status") ps.sort((a, b) => order[libEntry(a.id).status] - order[libEntry(b.id).status]);
+    else ps.sort((a, b) => (b.added || "").localeCompare(a.added || ""));
+    return ps;
+  }
+  function renderLibrary() {
+    const L = state.lib;
+    if (lf.kind === "project" && !L.projects.some(p => p.id === lf.id)) { lf.kind = "all"; lf.id = ""; }
+    $$(".lib-side .lf").forEach(b => b.classList.toggle("on", lf.kind === b.dataset.lf));
+    $("#lfAll").textContent = state.papers.length;
+    $("#lfUnfiled").textContent = state.papers.filter(p => !libEntry(p.id).projects.length).length;
+    $("#prList").innerHTML = L.projects.length ? L.projects.map(p => `<button class="lf${lf.kind === "project" && lf.id === p.id ? " on" : ""}" data-pr="${esc(p.id)}"><span>📁 ${esc(p.name)}</span><span class="n">${p.n}</span></button>`).join("")
+      : `<p class="hint small">${esc(t("lib.noProjects"))}</p>`;
+    $("#stFilter").innerHTML = ["", ...L.statuses].map(st => `<button class="chip${lf.status === st ? " on" : ""}" data-sf="${st}">${st ? STATUS_ICON[st] + " " + esc(t("lib.st." + st)) : esc(t("hist.all"))}</button>`).join("");
+    $("#tagList").innerHTML = L.tags.length ? L.tags.map(x => `<button class="chip tg${lf.tag === x.tag ? " on" : ""}" data-tf="${esc(x.tag)}">#${esc(x.tag)} <small>${x.n}</small></button>`).join("")
+      : `<p class="hint small">${esc(t("lib.noTags"))}</p>`;
+    const pr = lf.kind === "project" ? L.projects.find(p => p.id === lf.id) : null;
+    $("#libHead").innerHTML = pr
+      ? `<div class="lh"><div><h3>📁 ${esc(pr.name)}</h3>${pr.description ? `<p class="hint">${esc(pr.description)}</p>` : ""}</div>
+          <div class="lh-acts"><button class="btn-link small" id="prEdit">${esc(t("lib.rename"))}</button><button class="btn-link small danger" id="prDel">${esc(t("lib.deleteProject"))}</button></div></div>`
+      : `<div class="lh"><h3>${esc(t(lf.kind === "unfiled" ? "lib.unfiled" : "lib.all"))}</h3></div>`;
+    if (pr) {
+      $("#prEdit").addEventListener("click", () => openProjectModal(pr));
+      $("#prDel").addEventListener("click", async () => {
+        if (!confirm(t("lib.confirmDelProject", { n: pr.name }))) return;
+        try { setLib(await libCall(`/api/sci/library/projects/${pr.id}`, undefined, "DELETE")); lf.kind = "all"; toast(t("lib.projectDeleted")); renderLibrary(); renderPapers(); }
+        catch (er) { toast(er.message); }
+      });
+    }
+    const ps = libVisible();
+    [...lf.sel].forEach(id => { if (!state.papers.some(p => p.id === id)) lf.sel.delete(id); });
+    $("#libRows").innerHTML = ps.map(p => {
+      const e = libEntry(p.id);
+      return `<div class="lrow${lf.sel.has(p.id) ? " sel" : ""}" data-pid="${esc(p.id)}">
+        <input type="checkbox" class="lsel" ${lf.sel.has(p.id) ? "checked" : ""} aria-label="${esc(t("lib.select"))}">
+        <div class="lr-main"><a href="#" class="lr-t" data-open="${esc(p.id)}">${esc(p.title || t("paper.untitled"))}</a>
+          <div class="lr-m">${esc([authorsShort(p.authors), p.venue, p.year].filter(Boolean).join(" · "))}</div>
+          <div class="chips">${e.projects.map(id => `<span class="chip pj sm">📁 ${esc(projName(id))}</span>`).join("")}${e.tags.map(tg => `<span class="chip tg sm">#${esc(tg)}</span>`).join("")}</div>
+          ${e.note ? `<p class="lr-note">✎ ${esc(e.note.length > 160 ? e.note.slice(0, 160) + "…" : e.note)}</p>` : ""}</div>
+        <select class="lr-st st-${e.status}" data-st aria-label="${esc(t("lib.status"))}">${L.statuses.map(st => `<option value="${st}" ${st === e.status ? "selected" : ""}>${STATUS_ICON[st]} ${esc(t("lib.st." + st))}</option>`).join("")}</select>
+      </div>`;
+    }).join("");
+    const emp = $("#libEmpty");
+    emp.hidden = ps.length > 0;
+    if (!ps.length) emp.innerHTML = `<p>${esc(t(state.papers.length ? (lf.kind === "project" && !lf.status && !lf.tag && !lf.q ? "lib.emptyProject" : "lib.noMatch") : "lib.emptyAll"))}</p>`;
+    renderSel();
+  }
+  function renderSel() {
+    const box = $("#libSel"), n = lf.sel.size;
+    box.hidden = !n; if (!n) return;
+    const L = state.lib;
+    box.innerHTML = `<b>${esc(t("lib.nSelected", { n }))}</b>
+      <select id="selProj"><option value="">${esc(t("lib.addToProject"))}</option>${L.projects.map(p => `<option value="${esc(p.id)}">📁 ${esc(p.name)}</option>`).join("")}<option value="__new">${esc(t("lib.newProjectDots"))}</option></select>
+      ${lf.kind === "project" ? `<button class="btn-ghost small" id="selOut">${esc(t("lib.removeFromProject"))}</button>` : ""}
+      <select id="selSt"><option value="">${esc(t("lib.setStatus"))}</option>${L.statuses.map(st => `<option value="${st}">${STATUS_ICON[st]} ${esc(t("lib.st." + st))}</option>`).join("")}</select>
+      <input id="selTag" list="selTags" placeholder="${esc(t("lib.addTag"))}"><datalist id="selTags">${L.tags.map(x => `<option value="${esc(x.tag)}">`).join("")}</datalist>
+      <button class="btn-ghost small" id="selBib">⤓ BibTeX</button>
+      <button class="btn-link small" id="selClear">${esc(t("lib.clearSel"))}</button>`;
+    const ids = [...lf.sel];
+    const bulk = async (change, msg) => { try { setLib(await libCall("/api/sci/library/bulk", { ids, ...change })); toast(msg); renderLibrary(); renderPapers(); } catch (er) { toast(er.message); } };
+    $("#selProj").addEventListener("change", (e) => { const v = e.target.value; if (v === "__new") openProjectModal(null, ids); else if (v) bulk({ add_projects: [v] }, t("lib.addedTo", { n: ids.length, p: projName(v) })); });
+    if ($("#selOut")) $("#selOut").addEventListener("click", () => { const id = lf.id; bulk({ remove_projects: [id] }, t("lib.removedFrom", { n: ids.length })).then(() => { lf.sel.clear(); renderLibrary(); }); });
+    $("#selSt").addEventListener("change", (e) => { if (e.target.value) bulk({ status: e.target.value }, t("lib.statusSet", { n: ids.length })); });
+    $("#selTag").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.value.trim()) bulk({ add_tags: [e.target.value.trim()] }, t("lib.tagged", { n: ids.length })); });
+    $("#selBib").addEventListener("click", () => showBib(`ids=${ids.join(",")}`, t("lib.nSelected", { n: ids.length })));
+    $("#selClear").addEventListener("click", () => { lf.sel.clear(); renderLibrary(); });
+  }
+  $(".lib-side").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-lf],[data-pr],[data-sf],[data-tf]"); if (!b) return;
+    if (b.dataset.lf) { lf.kind = b.dataset.lf; lf.id = ""; }
+    else if (b.dataset.pr) { lf.kind = "project"; lf.id = b.dataset.pr; }
+    else if (b.dataset.sf !== undefined) lf.status = b.dataset.sf;
+    else if (b.dataset.tf) lf.tag = lf.tag === b.dataset.tf ? "" : b.dataset.tf;
+    lf.sel.clear(); renderLibrary();
+  });
+  $("#libQ").addEventListener("input", (e) => { lf.q = e.target.value.trim(); renderLibrary(); });
+  $("#libSort").addEventListener("change", (e) => { lf.sort = e.target.value; renderLibrary(); });
+  $("#libBib").addEventListener("click", () => {
+    const ps = libVisible(); if (!ps.length) { toast(t("lib.noMatch")); return; }
+    const filtered = lf.status || lf.tag || lf.q || lf.kind === "unfiled";
+    if (lf.kind === "project" && !filtered) showBib(`project=${lf.id}`, projName(lf.id));
+    else if (lf.kind === "all" && !filtered) showBib("all=1", t("lib.all"));
+    else showBib(`ids=${ps.map(p => p.id).join(",")}`, t("lib.nShown", { n: ps.length }));
+  });
+  $("#libRows").addEventListener("click", (e) => {
+    const o = e.target.closest("[data-open]"); if (o) { e.preventDefault(); openPaper(o.dataset.open); return; }
+    const cb = e.target.closest(".lsel");
+    if (cb) { const id = cb.closest(".lrow").dataset.pid; if (cb.checked) lf.sel.add(id); else lf.sel.delete(id); cb.closest(".lrow").classList.toggle("sel", cb.checked); renderSel(); }
+  });
+  $("#libRows").addEventListener("change", (e) => {
+    const s = e.target.closest("[data-st]"); if (!s) return;
+    const id = s.closest(".lrow").dataset.pid;
+    libUpdate(id, { status: s.value }).then(() => { renderLibrary(); renderPapers(); }).catch(er => toast(er.message));
+  });
 
   // ---------- Saved comparisons (Library): every table and comparison map kept on this computer ----------
   const hist = { items: [], q: "", kind: "all" };

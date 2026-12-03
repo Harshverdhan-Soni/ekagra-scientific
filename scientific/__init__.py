@@ -14,7 +14,7 @@ from pathlib import Path
 
 from flask import Blueprint, Response, abort, jsonify, render_template, request, send_file, stream_with_context
 
-from . import papers, qa, roadmap, s2, search, table, videos
+from . import library, papers, qa, roadmap, s2, search, table, videos
 
 SCI_VERSION = "0.10"
 
@@ -1255,10 +1255,148 @@ def paper_delete(pid):
     if not _store().get(pid):
         return jsonify(error="Paper not found."), 404
     _store().delete(pid)
+    _lib().forget(pid)
     folder = _host["cache_dir"] / "sci" / "compare"
     for f in folder.glob(f"*{pid}*.json") if folder.exists() else []:
         f.unlink(missing_ok=True)
     return jsonify(ok=True)
+
+
+# --------------------------------------------------------------------------- research library (step 6)
+def _lib() -> "library.Library":
+    if "lib" not in _host:
+        _host["lib"] = library.Library(_host["cache_dir"] / "sci" / "library.json")
+    return _host["lib"]
+
+
+def _lib_state() -> dict:
+    d = _lib().data()
+    ids = {p["id"] for p in _store().list()}
+    entries = {pid: {**library.Library.blank(), **e} for pid, e in d["papers"].items() if pid in ids}
+    counts = {pr["id"]: sum(1 for e in entries.values() if pr["id"] in e["projects"]) for pr in d["projects"]}
+    return {"projects": [{**pr, "n": counts.get(pr["id"], 0)} for pr in d["projects"]], "entries": entries,
+            "tags": _lib().tags(), "statuses": list(library.STATUSES)}
+
+
+@api.get("/library")
+def library_get():
+    return jsonify(_lib_state())
+
+
+@api.post("/library/projects")
+def library_project_add():
+    b = request.get_json(force=True) or {}
+    try:
+        pr = _lib().add_project(b.get("name", ""), b.get("description", ""))
+    except ValueError as e:
+        return jsonify(error=str(e)), 400
+    ids = [x for x in (b.get("papers") or []) if isinstance(x, str) and _store().get(x)]
+    for pid in ids:
+        _lib().update(pid, add_projects=[pr["id"]])
+    return jsonify(project=pr, **_lib_state())
+
+
+@api.patch("/library/projects/<prid>")
+def library_project_edit(prid):
+    b = request.get_json(force=True) or {}
+    try:
+        _lib().edit_project(prid, b.get("name"), b.get("description"))
+    except KeyError:
+        return jsonify(error="Project not found."), 404
+    except ValueError as e:
+        return jsonify(error=str(e)), 400
+    return jsonify(_lib_state())
+
+
+@api.delete("/library/projects/<prid>")
+def library_project_delete(prid):
+    if not _lib().delete_project(prid):
+        return jsonify(error="Project not found."), 404
+    return jsonify(_lib_state())
+
+
+def _lib_changes(b: dict) -> dict:
+    ch = {}
+    for k in ("status", "projects", "tags", "note"):
+        if k in b:
+            ch[k] = b[k]
+    for k in ("add_projects", "remove_projects", "add_tags", "remove_tags"):
+        if isinstance(b.get(k), list):
+            ch[k] = [str(x) for x in b[k]][:50]
+    if "tags" in ch and not isinstance(ch["tags"], list):
+        ch.pop("tags")
+    if "projects" in ch and not isinstance(ch["projects"], list):
+        ch.pop("projects")
+    return ch
+
+
+@api.post("/library/papers/<pid>")
+def library_paper(pid):
+    if not _store().get(pid):
+        return jsonify(error="Paper not found."), 404
+    try:
+        e = _lib().update(pid, **_lib_changes(request.get_json(force=True) or {}))
+    except ValueError as ex:
+        return jsonify(error=str(ex)), 400
+    return jsonify(entry=e, tags=_lib().tags())
+
+
+@api.post("/library/bulk")
+def library_bulk():
+    b = request.get_json(force=True) or {}
+    ids = [x for x in (b.get("ids") or []) if isinstance(x, str) and _store().get(x)][:500]
+    ch = _lib_changes(b)
+    ch.pop("note", None)
+    try:
+        for pid in ids:
+            _lib().update(pid, **ch)
+    except ValueError as ex:
+        return jsonify(error=str(ex)), 400
+    return jsonify(changed=len(ids), **_lib_state())
+
+
+def _bib_fetch(meta: dict) -> str:
+    """Crossref's entry for a DOI, cached on the paper (an empty answer is remembered for a week)."""
+    st = _store()
+    if meta.get("bib_src"):
+        return meta["bib_src"]
+    tried = float(meta.get("bib_tried") or 0)
+    if tried and time.time() - tried < 7 * 24 * 3600:
+        return ""
+    text = library.crossref_bibtex(meta.get("doi", ""), _host["cfg"]("UNPAYWALL_EMAIL") or "")
+    if text is None:                 # offline / server trouble: build it this time, ask again next time
+        return ""
+    st.update(meta["id"], bib_src=text, bib_tried=time.time())
+    return text
+
+
+def _bib_select(args) -> tuple[list[dict], str]:
+    st = _store()
+    allp = st.list()
+    if args.get("ids"):
+        want = [x for x in args.get("ids", "").split(",") if x]
+        metas = [p for x in want for p in allp if p["id"] == x]
+        return metas, "selected"
+    if args.get("project"):
+        d = _lib().data()
+        pr = next((x for x in d["projects"] if x["id"] == args["project"]), None)
+        if not pr:
+            abort(404)
+        metas = [p for p in allp if args["project"] in d["papers"].get(p["id"], {}).get("projects", [])]
+        return metas, re.sub(r"[^a-z0-9]+", "-", pr["name"].lower()).strip("-") or "project"
+    return allp, "all-papers"
+
+
+@api.get("/library/bibtex")
+def library_bibtex():
+    metas, name = _bib_select(request.args)
+    if not metas:
+        return jsonify(error="No papers to export."), 400
+    text, counts = library.bibtex_for(metas, _bib_fetch)
+    if request.args.get("view"):
+        return jsonify(bibtex=text, counts=counts, n=len(metas))
+    return Response(text, mimetype="application/x-bibtex; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{name}.bib"'})
 
 
 def init_app(app, *, cfg, save_env, version, remember_mode, cache_dir, llm, busy_msg, provider,

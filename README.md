@@ -157,6 +157,15 @@ reads the video's captions (or, with no captions, listens to the audio with Groq
 headings, and the AI says where the video covers each one. Click a section to play the video from there and turn
 the PDF to its page; the section being played is highlighted. Saved per paper and video in `cache/sci/videos/sections/`.
 
+**Research library (Library → Papers & projects).** Put papers into **projects** (a paper can be in several;
+deleting a project never deletes papers), set a **reading status** (To read / Reading / Read), add **tags** and a
+personal **note**: on the Library page or in the *My library* box at the top of a paper's About tab. Filter by
+project, status, tag or text; select several papers to add them to a project, set their status or tag them at once.
+**BibTeX export** for a project, the papers shown, a selection, or one paper: the publisher's entry from Crossref
+when the paper has a DOI (asked once and kept), a proper arXiv entry for preprints, otherwise built from the
+paper's details (marked so you can check it). Citation keys are unique (e.g. `pearce2022asleep`). Stored in
+`cache/sci/library.json` (separate from ekagra's `library.json` of books; both are git-ignored).
+
 **Saved comparisons (Library).** Every comparison table and two-paper comparison map is kept on this computer
 (`cache/sci/tables/`, `cache/sci/compare/`) with no expiry, and listed in **Library → Saved comparisons**. Filter by
 title or focus, open one any time (no internet needed), or delete it. Comparing the same papers with the same focus

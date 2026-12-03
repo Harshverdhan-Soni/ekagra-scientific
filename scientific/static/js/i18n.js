@@ -516,3 +516,46 @@ Object.assign(I18N.hi, {
   "s2.tldrTip": "Semantic Scholar के AI द्वारा लिखा एक पंक्ति का सारांश। पेपर Semantic Scholar पर खुलता है।",
   "s2.tldr": "TLDR", "s2.inflRow": "प्रभावशाली उद्धरण", "s2.inflOf": "{c} में से {n} उद्धरण (Semantic Scholar)"
 });
+
+Object.assign(I18N.en, {
+  "lib.tabPapers": "Papers & projects", "lib.all": "All papers", "lib.unfiled": "Not in a project", "lib.projects": "Projects",
+  "lib.newProject": "New", "lib.newProjectDots": "New project…", "lib.newProjectT": "New project", "lib.renameProjectT": "Edit project",
+  "lib.status": "Reading status", "lib.tags": "Tags", "lib.note": "My note",
+  "lib.st.to-read": "To read", "lib.st.reading": "Reading", "lib.st.read": "Read",
+  "lib.searchPh": "Filter by title, author, tag or note", "lib.sortAdded": "Recently added", "lib.sortTitle": "Title",
+  "lib.sortYear": "Year (newest)", "lib.sortStatus": "Reading status", "lib.exportView": "Export BibTeX",
+  "lib.prName": "Name", "lib.prDesc": "Description (optional)", "lib.save": "Save", "lib.prWith": "{n} paper(s) will be added to it.",
+  "lib.created": "Project created.", "lib.renamed": "Project saved.", "lib.rename": "Edit", "lib.deleteProject": "Delete project",
+  "lib.confirmDelProject": "Delete the project “{n}”? Its papers stay in your library.", "lib.projectDeleted": "Project deleted. Its papers are still in your library.",
+  "lib.noProjects": "No projects yet.", "lib.noTags": "No tags yet. Add them in a paper's About tab or to selected papers.",
+  "lib.select": "Select", "lib.nSelected": "{n} selected", "lib.nShown": "{n} papers shown", "lib.addToProject": "Add to project",
+  "lib.removeFromProject": "Remove from this project", "lib.setStatus": "Set status", "lib.addTag": "Add tag…", "lib.clearSel": "Clear",
+  "lib.addedTo": "{n} paper(s) added to {p}.", "lib.removedFrom": "{n} paper(s) removed from the project.", "lib.statusSet": "Status set for {n} paper(s).",
+  "lib.tagged": "Tag added to {n} paper(s).", "lib.remove": "Remove",
+  "lib.emptyAll": "No papers yet. Add one with + Add paper, or from Search.", "lib.emptyProject": "No papers in this project yet. Select papers under All papers and choose Add to project, or use My library in a paper's About tab.",
+  "lib.noMatch": "No papers match these filters.",
+  "lib.notePh": "Your own note: why it matters, what to reuse…", "lib.saved": "saved", "lib.showBib": "Show BibTeX",
+  "lib.copy": "Copy", "lib.download": "Download .bib", "lib.bibMaking": "Preparing BibTeX…", "lib.bibCopied": "BibTeX copied.",
+  "lib.bibInfo": "{n} paper(s): {a} from the publisher (Crossref), {b} from arXiv, {c} built from the paper's details. Check built ones before submitting."
+});
+Object.assign(I18N.hi, {
+  "lib.tabPapers": "पेपर और प्रोजेक्ट", "lib.all": "सभी पेपर", "lib.unfiled": "किसी प्रोजेक्ट में नहीं", "lib.projects": "प्रोजेक्ट",
+  "lib.newProject": "नया", "lib.newProjectDots": "नया प्रोजेक्ट…", "lib.newProjectT": "नया प्रोजेक्ट", "lib.renameProjectT": "प्रोजेक्ट बदलें",
+  "lib.status": "पढ़ने की स्थिति", "lib.tags": "टैग", "lib.note": "मेरा नोट",
+  "lib.st.to-read": "पढ़ना है", "lib.st.reading": "पढ़ रहे हैं", "lib.st.read": "पढ़ लिया",
+  "lib.searchPh": "शीर्षक, लेखक, टैग या नोट से छाँटें", "lib.sortAdded": "हाल में जोड़े", "lib.sortTitle": "शीर्षक",
+  "lib.sortYear": "वर्ष (नए पहले)", "lib.sortStatus": "पढ़ने की स्थिति", "lib.exportView": "BibTeX निर्यात",
+  "lib.prName": "नाम", "lib.prDesc": "विवरण (वैकल्पिक)", "lib.save": "सहेजें", "lib.prWith": "{n} पेपर इसमें जोड़े जाएँगे।",
+  "lib.created": "प्रोजेक्ट बना।", "lib.renamed": "प्रोजेक्ट सहेजा गया।", "lib.rename": "बदलें", "lib.deleteProject": "प्रोजेक्ट हटाएँ",
+  "lib.confirmDelProject": "प्रोजेक्ट “{n}” हटाएँ? इसके पेपर आपकी लाइब्रेरी में रहेंगे।", "lib.projectDeleted": "प्रोजेक्ट हटा। इसके पेपर लाइब्रेरी में हैं।",
+  "lib.noProjects": "अभी कोई प्रोजेक्ट नहीं।", "lib.noTags": "अभी कोई टैग नहीं। पेपर के परिचय टैब में या चुने हुए पेपरों पर जोड़ें।",
+  "lib.select": "चुनें", "lib.nSelected": "{n} चुने गए", "lib.nShown": "{n} पेपर दिख रहे हैं", "lib.addToProject": "प्रोजेक्ट में जोड़ें",
+  "lib.removeFromProject": "इस प्रोजेक्ट से हटाएँ", "lib.setStatus": "स्थिति बदलें", "lib.addTag": "टैग जोड़ें…", "lib.clearSel": "साफ़ करें",
+  "lib.addedTo": "{n} पेपर {p} में जोड़े गए।", "lib.removedFrom": "{n} पेपर प्रोजेक्ट से हटाए गए।", "lib.statusSet": "{n} पेपर की स्थिति बदली।",
+  "lib.tagged": "{n} पेपर पर टैग जोड़ा गया।", "lib.remove": "हटाएँ",
+  "lib.emptyAll": "अभी कोई पेपर नहीं। + पेपर जोड़ें या खोज से जोड़ें।", "lib.emptyProject": "इस प्रोजेक्ट में अभी कोई पेपर नहीं। सभी पेपर में पेपर चुनकर प्रोजेक्ट में जोड़ें, या पेपर के परिचय टैब में मेरी लाइब्रेरी का उपयोग करें।",
+  "lib.noMatch": "इन फ़िल्टरों से कोई पेपर मेल नहीं खाता।",
+  "lib.notePh": "आपका अपना नोट: यह क्यों ज़रूरी है, क्या दोबारा उपयोग करें…", "lib.saved": "सहेजा गया", "lib.showBib": "BibTeX देखें",
+  "lib.copy": "कॉपी", "lib.download": ".bib डाउनलोड", "lib.bibMaking": "BibTeX तैयार हो रहा है…", "lib.bibCopied": "BibTeX कॉपी हुआ।",
+  "lib.bibInfo": "{n} पेपर: {a} प्रकाशक (Crossref) से, {b} arXiv से, {c} पेपर के विवरण से बने। जमा करने से पहले बने हुए जाँच लें।"
+});

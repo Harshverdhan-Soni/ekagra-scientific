@@ -237,17 +237,46 @@
 
   <!-- LIBRARY (placeholder) -->
   <section class="view" data-view="library" hidden>
-    <div class="container">
-      <div class="section-head"><h2 data-i18n="nav.library">Library</h2></div>
-      <div class="section-head sub"><h3 data-i18n="hist.title">Saved comparisons</h3><span class="pill" id="histCount"></span></div>
-      <p class="hint small" data-i18n="hist.note">Every comparison you make is kept on this computer. Open it any time, even without internet.</p>
-      <div class="hist-tools" id="histTools" hidden>
-        <input id="histQ" type="search" data-i18n-ph="hist.searchPh" placeholder="Filter by paper title or focus">
-        <select id="histKind"><option value="all" data-i18n="hist.all">All</option><option value="table" data-i18n="hist.tables">Tables</option><option value="map" data-i18n="hist.maps">Comparison maps</option></select>
+    <div class="container wide-lib">
+      <div class="section-head"><h2 data-i18n="nav.library">Library</h2>
+        <div class="lib-tabs" role="tablist">
+          <button class="on" data-lt="papers" role="tab" data-i18n="lib.tabPapers">Papers &amp; projects</button>
+          <button data-lt="comps" role="tab"><span data-i18n="hist.title">Saved comparisons</span> <span class="pill" id="histCount"></span></button>
+        </div></div>
+
+      <div class="lib-grid" id="libPapers">
+        <aside class="lib-side">
+          <button class="lf on" data-lf="all"><span data-i18n="lib.all">All papers</span><span class="n" id="lfAll"></span></button>
+          <button class="lf" data-lf="unfiled"><span data-i18n="lib.unfiled">Not in a project</span><span class="n" id="lfUnfiled"></span></button>
+          <div class="ls-h"><span data-i18n="lib.projects">Projects</span><button class="btn-link small" id="prNew">+ <span data-i18n="lib.newProject">New</span></button></div>
+          <div id="prList"></div>
+          <div class="ls-h"><span data-i18n="lib.status">Reading status</span></div>
+          <div class="st-filter" id="stFilter"></div>
+          <div class="ls-h"><span data-i18n="lib.tags">Tags</span></div>
+          <div class="tag-cloud" id="tagList"></div>
+        </aside>
+        <div class="lib-main">
+          <div id="libHead"></div>
+          <div class="lib-tools">
+            <input id="libQ" type="search" data-i18n-ph="lib.searchPh" placeholder="Filter by title, author, tag or note">
+            <select id="libSort"><option value="added" data-i18n="lib.sortAdded">Recently added</option><option value="title" data-i18n="lib.sortTitle">Title</option><option value="year" data-i18n="lib.sortYear">Year (newest)</option><option value="status" data-i18n="lib.sortStatus">Reading status</option></select>
+            <button class="btn-ghost small" id="libBib">⤓ <span data-i18n="lib.exportView">Export BibTeX</span></button>
+          </div>
+          <div class="lib-sel" id="libSel" hidden></div>
+          <div id="libRows"></div>
+          <div class="empty" id="libEmpty" hidden></div>
+        </div>
       </div>
-      <div class="hist-list" id="histList"></div>
-      <div class="empty" id="histEmpty" hidden><p data-i18n="hist.empty">No comparisons yet. Press “+ Compare” on two or more papers in Search or Papers, or use Compare in a paper's Roadmap tab.</p></div>
-      <div class="empty soon"><p class="empty-title" data-i18n="soon.t">Coming next</p><p data-i18n="soon.library">Projects, reading status, tags and BibTeX export will appear here.</p></div>
+
+      <div id="libComps" hidden>
+        <p class="hint small" data-i18n="hist.note">Every comparison you make is kept on this computer. Open it any time, even without internet.</p>
+        <div class="hist-tools" id="histTools" hidden>
+          <input id="histQ" type="search" data-i18n-ph="hist.searchPh" placeholder="Filter by paper title or focus">
+          <select id="histKind"><option value="all" data-i18n="hist.all">All</option><option value="table" data-i18n="hist.tables">Tables</option><option value="map" data-i18n="hist.maps">Comparison maps</option></select>
+        </div>
+        <div class="hist-list" id="histList"></div>
+        <div class="empty" id="histEmpty" hidden><p data-i18n="hist.empty">No comparisons yet.</p></div>
+      </div>
     </div>
   </section>
 </main>
@@ -323,6 +352,24 @@
   </form>
   <div class="modal-foot"><button class="btn-ghost" data-close data-i18n="set.cancel">Cancel</button>
     <button class="btn-primary" id="arxivGo" data-i18n="ax.go">Open paper</button></div>
+</div>
+
+<!-- Library: new / rename project -->
+<div class="modal small" id="prModal" role="dialog" aria-modal="true" aria-labelledby="prTitle" hidden>
+  <div class="modal-head"><h2 id="prTitle" data-i18n="lib.newProjectT">New project</h2><button class="icon-btn" data-close aria-label="Close">✕</button></div>
+  <form class="modal-body" id="prForm">
+    <label class="field"><span data-i18n="lib.prName">Name</span><input name="name" maxlength="80" required></label>
+    <label class="field"><span data-i18n="lib.prDesc">Description (optional)</span><textarea name="description" rows="3" maxlength="500"></textarea></label>
+    <p class="hint small" id="prHint" hidden></p>
+  </form>
+  <div class="modal-foot"><button class="btn-ghost" data-close data-i18n="set.cancel">Cancel</button><button class="btn-primary" id="prSave" data-i18n="lib.save">Save</button></div>
+</div>
+
+<!-- Library: BibTeX preview -->
+<div class="modal" id="bibModal" role="dialog" aria-modal="true" aria-labelledby="bibTitle" hidden>
+  <div class="modal-head"><h2 id="bibTitle">BibTeX</h2><button class="icon-btn" data-close aria-label="Close">✕</button></div>
+  <div class="modal-body"><p class="hint small" id="bibInfo"></p><pre class="bib" id="bibText"></pre></div>
+  <div class="modal-foot"><button class="btn-ghost" id="bibCopy" data-i18n="lib.copy">Copy</button><button class="btn-primary" id="bibDl" data-i18n="lib.download">Download .bib</button></div>
 </div>
 
 <!-- Explainer videos for a search result -->

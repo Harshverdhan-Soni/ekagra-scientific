@@ -557,3 +557,73 @@ button.vs-row:hover{background:color-mix(in srgb,var(--research) 10%,transparent
 .bdg.infl{color:#b45309;border-color:#b4530966}
 .s2src{font-size:12px;white-space:nowrap}
 .srch-foot a{color:inherit;text-decoration:underline}
+
+/* ---------- Research library (step 6) ---------- */
+.container.wide-lib{max-width:1280px}
+.lib-tabs{display:flex;gap:4px;margin-left:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:3px}
+.lib-tabs button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:14px;padding:6px 12px;border-radius:7px;cursor:pointer;display:flex;align-items:center;gap:6px}
+.lib-tabs button.on{background:var(--research);color:#fff}
+.lib-tabs button.on .pill{background:#ffffff33;color:#fff;border-color:transparent}
+.lib-grid{display:grid;grid-template-columns:250px 1fr;gap:22px;align-items:start}
+@media (max-width:900px){.lib-grid{grid-template-columns:1fr}}
+.lib-side{position:sticky;top:76px;display:flex;flex-direction:column;gap:2px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:10px}
+.lib-side .lf{display:flex;justify-content:space-between;gap:8px;border:0;background:transparent;color:var(--ink);font:inherit;font-size:14px;text-align:left;padding:6px 8px;border-radius:7px;cursor:pointer}
+.lib-side .lf span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lib-side .lf:hover{background:color-mix(in srgb,var(--research) 10%,transparent)}
+.lib-side .lf.on{background:color-mix(in srgb,var(--research) 18%,transparent);color:var(--head);font-weight:600}
+.lib-side .n{color:var(--muted);font-size:12.5px;font-weight:400}
+.ls-h{display:flex;justify-content:space-between;align-items:center;margin:12px 8px 4px;font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.ls-h .btn-link{text-transform:none;letter-spacing:0;font-weight:600}
+.lib-side .hint{margin:2px 8px}
+.st-filter,.tag-cloud{display:flex;flex-wrap:wrap;gap:5px;padding:0 6px}
+.chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:2px 9px;font:inherit;font-size:12.5px;line-height:20px}
+button.chip{cursor:pointer}
+button.chip.on{background:var(--research);border-color:var(--research);color:#fff}
+.chip small{color:inherit;opacity:.7}
+.chip.sm{font-size:11.5px;padding:0 7px;line-height:18px}
+.chip.pj{border-color:color-mix(in srgb,var(--research) 45%,transparent)}
+.chip.tg{color:var(--muted)}
+.chip button{border:0;background:transparent;color:inherit;cursor:pointer;font-size:14px;line-height:1;padding:0 0 0 2px;opacity:.7}
+.chip button:hover{opacity:1}
+.chips{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.lh{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px}
+.lh h3{font-size:18px;font-weight:600;margin:0}
+.lh .hint{margin:4px 0 0}
+.lh-acts{display:flex;gap:12px}
+.danger{color:#DC2626!important}
+.lib-tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.lib-tools input{flex:1;min-width:200px}
+.lib-tools input,.lib-tools select,.lib-sel select,.lib-sel input,.mylib select,.mylib input,.mylib textarea,#prForm input,#prForm textarea{border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:inherit;font-size:14px;color:var(--ink);background:var(--card)}
+.lib-sel{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;margin-bottom:10px;border-radius:10px;background:color-mix(in srgb,var(--research) 12%,var(--card));border:1px solid color-mix(in srgb,var(--research) 40%,transparent)}
+.lib-sel select,.lib-sel input{padding:5px 8px;font-size:13px}
+.lib-sel input{width:130px}
+.lrow{display:grid;grid-template-columns:22px 1fr 132px;gap:10px;align-items:start;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);margin-bottom:8px}
+.lrow.sel{border-color:var(--research)}
+.lrow .lsel{margin-top:4px;accent-color:var(--research);width:16px;height:16px}
+.lr-main{display:flex;flex-direction:column;gap:4px;min-width:0}
+.lr-t{font-weight:600;color:var(--head);text-decoration:none;font-size:15px;line-height:1.3}
+.lr-t:hover{color:var(--research);text-decoration:underline}
+.lr-m{font-size:13px;color:var(--muted)}
+.lr-note{margin:2px 0 0;font-size:13px;color:var(--ink);opacity:.85}
+.lr-st{border:1px solid var(--line);border-radius:8px;padding:5px 6px;font:inherit;font-size:13px;color:var(--ink);background:var(--card)}
+.lr-st.st-reading{border-color:#d97706;color:#d97706}
+.lr-st.st-read{border-color:#16a34a;color:#16a34a}
+.st{font-size:11.5px;border-radius:6px;padding:0 6px;line-height:19px;border:1px solid var(--line);margin-left:auto}
+.st.st-reading{color:#d97706;border-color:#d9770666}
+.st.st-read{color:#16a34a;border-color:#16a34a66}
+/* My library block (About tab) */
+.mylib{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:14px;display:flex;flex-direction:column;gap:8px;background:color-mix(in srgb,var(--research) 5%,var(--card))}
+.ml-row{display:grid;grid-template-columns:96px 1fr;gap:8px;align-items:center}
+.ml-row.col{grid-template-columns:1fr}
+.ml-k{font-size:12px;font-weight:600;color:var(--muted)}
+.mylib textarea{width:100%;resize:vertical;min-height:52px}
+.mylib .ml-add{padding:3px 6px;font-size:12.5px;border-radius:999px}
+.mylib .ml-tag{width:110px;padding:3px 8px;font-size:12.5px;border-radius:999px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:transparent;color:var(--ink);font:inherit;font-size:12.5px;padding:4px 9px;cursor:pointer;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--research);color:#fff}
+pre.bib{white-space:pre-wrap;font:12.5px/1.5 ui-monospace,Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;max-height:55vh;overflow:auto;margin:0}
+#prForm{display:flex;flex-direction:column;gap:10px}
+#prForm textarea{resize:vertical}
+.ml-row > button,.ml-row > .chips{justify-self:start}
