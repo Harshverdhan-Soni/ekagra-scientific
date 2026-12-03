@@ -17,8 +17,6 @@ import io
 import json
 import re
 import shutil
-import subprocess
-import tempfile
 import threading
 import xml.etree.ElementTree as ET
 from datetime import datetime
@@ -58,7 +56,7 @@ def clean_doi(d: str) -> str:
 
 
 # --------------------------------------------------------------------------- text extraction
-TEXT_VERSION = 2          # bump when extraction improves; older papers are re-read when opened
+TEXT_VERSION = 3          # bump when extraction improves; older papers are re-read when opened
 
 LINE_HYPHEN = re.compile(r"([A-Za-z][A-Za-z'-]*)-\n([a-z][A-Za-z]*)")
 SUFFIX = re.compile(r"^(tion|tions|ation|ations|tation|tations|cation|cations|ization|izations|isation|ically|tional|ing|ings|ment|ments|ity|ities|ness|ance|ances|ence|ences|ous|ive|ives|"
@@ -88,28 +86,9 @@ def _tidy(text: str) -> str:
 
 
 def extract_pages(pdf: bytes) -> list[str]:
-    """Text of every page. Uses poppler's pdftotext when installed (better reading order for
-    two-column papers), otherwise pypdf."""
-    exe = shutil.which("pdftotext")
-    if exe:
-        tmp = None
-        try:
-            with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as f:
-                f.write(pdf)
-                tmp = f.name
-            out = subprocess.run([exe, "-enc", "UTF-8", tmp, "-"], capture_output=True,
-                                 timeout=120, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-            if out.returncode == 0:
-                pages = out.stdout.decode("utf-8", "replace").split("\f")
-                if pages and not pages[-1].strip():
-                    pages.pop()
-                if pages:
-                    return fix_hyphens([_tidy(p) for p in pages])
-        except (OSError, subprocess.SubprocessError):
-            pass
-        finally:
-            if tmp:
-                Path(tmp).unlink(missing_ok=True)
+    """Text of every page, read with pypdf. (Poppler's pdftotext is not used: it deletes
+    line-end hyphens itself, which turns "end-to-end" into "end-toend" before fix_hyphens
+    can decide, and it is rarely installed on Windows anyway.)"""
     import pypdf
     reader = pypdf.PdfReader(io.BytesIO(pdf))
     if reader.is_encrypted:
