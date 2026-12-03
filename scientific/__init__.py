@@ -14,7 +14,7 @@ from pathlib import Path
 
 from flask import Blueprint, Response, abort, jsonify, render_template, request, send_file, stream_with_context
 
-from . import papers, qa, roadmap, search, table
+from . import papers, qa, roadmap, search, table, videos
 
 SCI_VERSION = "0.10"
 
@@ -900,6 +900,92 @@ def table_download(tid):
     return Response(body, mimetype=mime, headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
+# --------------------------------------------------------------------------- explainer videos (step 5a)
+def _video_paper(b: dict) -> dict | None:
+    """The paper to find videos for: one of the user's papers (pid) or a search result (item)."""
+    pid = str(b.get("pid") or "")
+    if pid:
+        m = _store().get(pid)
+        if not m:
+            return None
+        return {"title": m.get("title", ""), "authors": m.get("authors") or [], "year": m.get("year"),
+                "abstract": m.get("abstract", ""), "doi": m.get("doi", ""), "arxiv": m.get("arxiv_id", ""),
+                "branches": m.get("branches") or []}
+    it = b.get("item") if isinstance(b.get("item"), dict) else None
+    if not it or not str(it.get("title") or "").strip():
+        return None
+    return {"title": str(it.get("title"))[:400], "authors": [str(a)[:120] for a in (it.get("authors") or [])[:8]],
+            "year": it.get("year"), "abstract": str(it.get("abstract") or "")[:4000], "doi": str(it.get("doi") or ""),
+            "arxiv": str(it.get("arxiv") or ""), "branches": [x for x in (it.get("branches") or [])[:3] if isinstance(x, dict)]}
+
+
+def _videos_folder() -> Path:
+    return _host["cache_dir"] / "sci" / "videos"
+
+
+def video_events(paper: dict, lang: str, ui: str, fresh: bool):
+    ck = search.cache_key(videos.identity(paper), lang)
+    if not fresh:
+        hit = search.cached(_videos_folder(), ck, max_age=60 * 24 * 3600)
+        if hit:
+            yield _ev("done", **hit, cached=True)
+            return
+    yt = _host.get("youtube_search")
+    if not yt:
+        yield _ev("error", code="key", message="Video search is not available in this build.")
+        return
+    qs = videos.queries(paper, lang)
+    cands, used = [], []
+    for k, q in enumerate(qs):
+        if k == 1 and videos.enough_on_paper(paper, cands):
+            break
+        yield _ev("step", step="search", q=q)
+        try:
+            found = yt(q, 8)
+        except Exception as e:  # noqa: BLE001
+            code, msg = videos.youtube_problem(e)
+            if cands and code == "net":
+                break
+            yield _ev("error", code=code, message=msg)
+            return
+        used.append(q)
+        cands = videos.dedupe(cands + found)
+    if not cands:
+        yield _ev("done", videos=[], queries=used, lang=lang, by="", created=qa.now())
+        return
+    yield _ev("step", step="judge", n=len(cands))
+    by = _name(_host["provider"]())
+    try:
+        out = _host["llm"](videos.system_prompt(lang, ui), videos.build_prompt(paper, cands), 1500, fast=True, json_mode=True)
+        picks = videos.parse_picks(out, len(cands))
+    except Exception as e:  # noqa: BLE001  (judging is a bonus: fall back to title match)
+        _host_log(f"video judging failed: {e}")
+        picks, by = videos.fallback_picks(paper, cands, lang), ""
+    res = {"videos": videos.finish(paper, cands, picks), "queries": used, "lang": lang, "by": by,
+           "created": qa.now(), "checked": len(cands)}
+    search.store_cache(_videos_folder(), ck, res)
+    yield _ev("done", **res)
+
+
+def _host_log(msg: str) -> None:
+    try:
+        from flask import current_app
+        current_app.logger.warning(msg)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+@api.post("/videos")
+def videos_find():
+    b = request.get_json(force=True) or {}
+    paper = _video_paper(b)
+    if not paper:
+        return jsonify(error="Paper not found."), 404
+    lang = b.get("lang") if b.get("lang") in videos.LANGS else "en"
+    ui = "hi" if b.get("ui") == "hi" else "en"
+    return _stream(video_events(paper, lang, ui, bool(b.get("fresh"))))
+
+
 # --------------------------------------------------------------------------- compare two papers
 def _cmp_path(a: str, b: str) -> Path:
     return _host["cache_dir"] / "sci" / "compare" / f"{a}__{b}.json"
@@ -1017,14 +1103,15 @@ def paper_delete(pid):
 
 
 def init_app(app, *, cfg, save_env, version, remember_mode, cache_dir, llm, busy_msg, provider,
-             llm_stream, char_budget, has_key, ai_last=None):
+             llm_stream, char_budget, has_key, ai_last=None, youtube_search=None):
     """Called once by app.py. The host passes its helpers in (settings, the AI call with its
     provider fallback, busy messages), so this module never imports app.py (which may be running
     as __main__)."""
     _host.update(cfg=cfg, save_env=save_env, version=version, remember_mode=remember_mode,
                  store=papers.Store(cache_dir), cache_dir=Path(cache_dir),
                  llm=llm, busy_msg=busy_msg, provider=provider,
-                 llm_stream=llm_stream, char_budget=char_budget, has_key=has_key, ai_last=ai_last)
+                 llm_stream=llm_stream, char_budget=char_budget, has_key=has_key, ai_last=ai_last,
+                 youtube_search=youtube_search)
     app.config.setdefault("MAX_CONTENT_LENGTH", papers.MAX_PDF_BYTES + 1024 * 1024)
     app.register_blueprint(bp)
     app.register_blueprint(api)

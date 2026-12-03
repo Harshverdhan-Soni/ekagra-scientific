@@ -24,6 +24,7 @@
     return out + esc(text.slice(last));
   }
   window.sciRenderMath = renderMath;   // notes, answers and roadmap use the same renderer
+  const vp = { ctrl: null, player: null, token: 0, host: null, spec: null, res: null, cur: "" };
   const state = { lang: (window.SCI && SCI.ui) || "en", settings: null, papers: [], view: "home",
                   paper: null, lastAdd: null, split: 62, pdfHidden: false,
                   absOriginal: false, absTried: {}, absBusy: false, absError: "" };
@@ -147,6 +148,7 @@
     if (typeof refreshCompareUI === "function" && state.cmp) refreshCompareUI();
     if (name !== "paper") {
       $("#pdfFrame").removeAttribute("src");
+      if (typeof stopVideo === "function" && vp.host === $("#videoPane")) { stopVideo(); vp.host = null; vp.spec = null; $("#videoPane").innerHTML = ""; }
       try { [rm, nt, ak].forEach(x => x.ctrl && x.ctrl.abort()); } catch { /* not ready yet */ }
       $("#citePop").hidden = true;
     }
@@ -159,7 +161,7 @@
   const scrim = $("#scrim");
   let openModal = null;
   function showModal(m) { if (openModal) openModal.hidden = true; openModal = m; scrim.hidden = false; m.hidden = false; }
-  function hideModal() { if (openModal) openModal.hidden = true; openModal = null; scrim.hidden = true; }
+  function hideModal() { if (openModal && openModal.id === "vidModal" && typeof stopVideo === "function") { stopVideo(); $("#vidBody").innerHTML = ""; } if (openModal) openModal.hidden = true; openModal = null; scrim.hidden = true; }
   scrim.addEventListener("click", () => { if (openModal && openModal.id !== "addModal") hideModal(); });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && openModal && !(openModal.id === "addModal" && $("#addFoot").hidden)) hideModal();
@@ -230,6 +232,7 @@
     let d;
     try { d = await api(`/api/sci/papers/${id}`); } catch { toast(t("toast.genericFail")); return; }
     state.paper = d.paper; state.absOriginal = false; state.absError = "";
+    if (vp.host === $("#videoPane")) { stopVideo(); vp.host = null; vp.spec = null; $("#videoPane").innerHTML = ""; }
     renderPaperHead();
     if (opts.openCompare) {
       showPane("roadmap"); showView("paper");
@@ -322,7 +325,10 @@
     $$(".sp-tab").forEach(b => { const on = b.dataset.pane === name; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
     $$(".sp-pane").forEach(p => { p.hidden = p.dataset.pane !== name; });
   }
-  $$(".sp-tab").forEach(b => b.addEventListener("click", () => showPane(b.dataset.pane)));
+  $$(".sp-tab").forEach(b => b.addEventListener("click", () => {
+    showPane(b.dataset.pane);
+    if (b.dataset.pane === "video" && state.paper && (vp.host !== $("#videoPane") || !vp.spec || vp.spec.pid !== state.paper.id)) openVideos($("#videoPane"), { pid: state.paper.id });
+  }));
   $("#paperBack").addEventListener("click", () => showView("papers"));
   $("#pDelete").addEventListener("click", () => state.paper && deletePaper(state.paper.id));
   // Page links in notes and answers (step 4) call this to turn the PDF to page n.
@@ -838,7 +844,7 @@
       ${branchHTML(x.branches)}
       ${x.how ? `<p class="how"><b>${esc(t("srch.how"))}</b> ${esc(x.how)}</p>` : ""}
       ${x.abstract ? `<details><summary>${esc(t("paper.abstract"))}</summary><p>${esc(x.abstract)}</p></details>` : ""}
-      <div class="rc-acts">${act}${cmpBtn("s:" + x.key, `${list}:${i}`)}<a class="btn-ghost small" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(t("srch.page"))} ↗</a></div>
+      <div class="rc-acts">${act}${cmpBtn("s:" + x.key, `${list}:${i}`)}<button class="btn-ghost small" data-vid="${list}:${i}">▶ ${esc(t("vid.btn"))}</button><a class="btn-ghost small" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(t("srch.page"))} ↗</a></div>
     </article>`;
   }
   function renderResults() {
@@ -869,7 +875,9 @@
     const op = e.target.closest("[data-open]");
     if (op) { openPaper(op.dataset.open); return; }
     const cb = e.target.closest("[data-cmp]");
-    if (cb) { const [list, i] = cb.dataset.src.split(":"); toggleCompare(fromSearch(sr.result[list][+i])); }
+    if (cb) { const [list, i] = cb.dataset.src.split(":"); toggleCompare(fromSearch(sr.result[list][+i])); return; }
+    const vb = e.target.closest("[data-vid]");
+    if (vb && vb.tagName === "BUTTON") { const [list, i] = vb.dataset.vid.split(":"); videoForResult(sr.result[list][+i]); }
   });
 
   // ---------- Branches ----------
@@ -1013,6 +1021,127 @@
       state.tblAddKey = x.key;
     }
   });
+
+  // ---------- Explainer videos (step 5a): one panel, used in the paper reader and for search results ----------
+  const VKIND = { talk: "🎤", paper: "📘", topic: "💡" };
+  let ytLoading = null;
+  function ytApi() {
+    if (window.YT && YT.Player) return Promise.resolve();
+    if (ytLoading) return ytLoading;
+    ytLoading = new Promise((resolve, reject) => {
+      const prev = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => { if (prev) try { prev(); } catch { /* ignore */ } resolve(); };
+      const tag = document.createElement("script"); tag.src = "https://www.youtube.com/iframe_api"; tag.async = true;
+      tag.onerror = () => { ytLoading = null; reject(new Error("api")); };
+      document.head.appendChild(tag);
+      setTimeout(() => { if (!(window.YT && YT.Player)) { ytLoading = null; reject(new Error("timeout")); } }, 9000);
+    });
+    return ytLoading;
+  }
+  function stopVideo() {
+    vp.token++;
+    try { vp.player && vp.player.destroy && vp.player.destroy(); } catch { /* ignore */ }
+    vp.player = null;
+    if (vp.ctrl) { vp.ctrl.abort(); vp.ctrl = null; }
+  }
+  // Plays a video in the panel's player box; start in seconds (5b will use it for section jumps).
+  window.sciPlayVideo = function (id, start = 0, autoplay = false) {
+    const box = vp.host && vp.host.querySelector(".vp-player"); if (!box) return;
+    if (vp.player && vp.cur === id && vp.player.seekTo) { try { vp.player.seekTo(start, true); if (autoplay) vp.player.playVideo(); return; } catch { /* rebuild */ } }
+    const my = ++vp.token; vp.cur = id;
+    try { vp.player && vp.player.destroy && vp.player.destroy(); } catch { /* ignore */ }
+    vp.player = null;
+    box.innerHTML = '<div class="vp-frame"></div>';
+    const plain = () => { box.innerHTML = `<iframe src="https://www.youtube.com/embed/${encodeURIComponent(id)}?rel=0&modestbranding=1&start=${Math.floor(start)}${autoplay ? "&autoplay=1" : ""}"
+        allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="Video"></iframe>`; };
+    ytApi().then(() => {
+      if (my !== vp.token) return;
+      vp.player = new YT.Player(box.querySelector(".vp-frame"), { videoId: id, width: "100%", height: "100%",
+        playerVars: { rel: 0, modestbranding: 1, start: Math.floor(start), autoplay: autoplay ? 1 : 0 } });
+    }).catch(() => { if (my === vp.token) plain(); });
+    $$(".vp-item", vp.host).forEach(el => el.classList.toggle("on", el.dataset.vid === id));
+  };
+  function vpShell(host) {
+    host.innerHTML = `<div class="vp">
+      <div class="vp-bar"><label class="field inline"><span>${esc(t("vid.lang"))}</span>
+          <select class="vp-lang"><option value="en">English</option><option value="hi">हिंदी</option><option value="any">${esc(t("vid.any"))}</option></select></label>
+        <button class="btn-ghost small vp-again" hidden>↻ ${esc(t("vid.again"))}</button></div>
+      <div class="vp-status"></div>
+      <div class="vp-player" hidden></div>
+      <div class="vp-list"></div>
+      <p class="hint small vp-foot" hidden></p></div>`;
+    host.querySelector(".vp-lang").value = vp.lang || (state.lang === "hi" ? "hi" : "en");
+    host.querySelector(".vp-lang").addEventListener("change", (e) => { vp.lang = e.target.value; findVideos(false); });
+    host.querySelector(".vp-again").addEventListener("click", () => findVideos(true));
+    host.querySelector(".vp-list").addEventListener("click", (e) => {
+      const it = e.target.closest(".vp-item"); if (!it || e.target.closest("a")) return;
+      sciPlayVideo(it.dataset.vid, 0, true);
+    });
+  }
+  // spec: { pid } for a paper of the user's, or { item } for a search result
+  function openVideos(host, spec) {
+    stopVideo();
+    vp.host = host; vp.spec = spec; vp.res = null; vp.cur = "";
+    vpShell(host);
+    findVideos(false);
+  }
+  async function findVideos(fresh) {
+    const host = vp.host, spec = vp.spec; if (!host || !spec) return;
+    stopVideo();
+    const lang = host.querySelector(".vp-lang").value;
+    const st = host.querySelector(".vp-status"), list = host.querySelector(".vp-list");
+    host.querySelector(".vp-player").hidden = true; host.querySelector(".vp-again").hidden = true;
+    host.querySelector(".vp-foot").hidden = true; list.innerHTML = "";
+    st.innerHTML = `<ol class="steps"><li data-step="search">${esc(t("vid.step.search"))}</li><li data-step="judge">${esc(t("vid.step.judge"))}</li></ol>`;
+    const mark = (step, extra) => { let seen = false; $$("li", st).forEach(li => { if (li.dataset.step === step) { li.className = "doing"; seen = true; if (extra) li.textContent = extra; } else if (!seen) li.className = "done"; }); };
+    const ctrl = new AbortController(); vp.ctrl = ctrl;
+    let res = null;
+    try {
+      const body = { lang, ui: state.lang === "hi" ? "hi" : "en", fresh: !!fresh };
+      if (spec.pid) body.pid = spec.pid; else body.item = spec.item;
+      const resp = await fetch("/api/sci/videos", { method: "POST", signal: ctrl.signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      if (!resp.ok) { const d = await resp.json().catch(() => ({})); throw new Error(d.error || resp.status); }
+      await readEvents(resp, (ev) => {
+        if (ev.type === "step") mark(ev.step, ev.step === "search" ? t("vid.step.searchQ", { q: ev.q }) : t("vid.step.judgeN", { n: ev.n }));
+        else if (ev.type === "error") res = { error: ev.message, code: ev.code };
+        else if (ev.type === "done") res = ev;
+      });
+    } catch (e) {
+      if (e.name === "AbortError") return;
+      res = { error: e.message && isNaN(e.message) ? e.message : t("add.serverFail") };
+    }
+    if (vp.ctrl !== ctrl || vp.host !== host) return;
+    vp.ctrl = null;
+    host.querySelector(".vp-again").hidden = false;
+    if (!res || res.error) {
+      st.innerHTML = `<p class="warn">${esc((res && res.error) || t("add.stopped"))}</p>${res && res.code === "key" ? `<button class="btn-ghost small" data-vset>${esc(t("vid.openSettings"))}</button>` : ""}`;
+      const b = st.querySelector("[data-vset]"); if (b) b.addEventListener("click", () => $("#settingsBtn").click());
+      return;
+    }
+    vp.res = res; st.innerHTML = "";
+    if (!res.videos.length) { list.innerHTML = `<p class="hint">${esc(t("vid.none"))}</p>`; return; }
+    const onPaper = res.videos.some(v => v.kind !== "topic");
+    list.innerHTML = (onPaper ? "" : `<p class="hint small vp-note">${esc(t("vid.onlyTopic"))}</p>`) + res.videos.map(v => `
+      <div class="vp-item" data-vid="${esc(v.id)}" tabindex="0" role="button">
+        <img src="${esc(v.thumb)}" alt="" loading="lazy">
+        <div class="vp-meta"><span class="vk ${v.kind}">${VKIND[v.kind]} ${esc(t("vid.k." + v.kind))}</span>
+          <b>${esc(v.title)}</b>
+          <span class="hint small">${esc([v.channel, v.duration, v.views ? t("vid.views", { n: fmtN(v.views) }) : "", (v.published || "").slice(0, 4)].filter(Boolean).join(" · "))}</span>
+          ${v.why ? `<span class="vp-why">${esc(v.why)}</span>` : ""}
+          <a class="small" href="https://www.youtube.com/watch?v=${esc(v.id)}" target="_blank" rel="noopener">${esc(t("vid.onYT"))} ↗</a></div>
+      </div>`).join("");
+    const foot = host.querySelector(".vp-foot"); foot.hidden = false;
+    foot.textContent = [res.cached ? t("vid.saved", { d: fmtDate(res.created) }) : "", res.by ? t("vid.judgedBy", { n: res.by, c: res.checked || "" }) : t("vid.noJudge")].filter(Boolean).join(" · ");
+    host.querySelector(".vp-player").hidden = false;
+    sciPlayVideo(res.videos[0].id, 0, false);
+  }
+  document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.classList && e.target.classList.contains("vp-item")) sciPlayVideo(e.target.dataset.vid, 0, true); });
+  // From a search result
+  function videoForResult(x) {
+    $("#vidTitle").textContent = x.title || t("paper.untitled");
+    showModal($("#vidModal"));
+    openVideos($("#vidBody"), x.have ? { pid: x.have } : { item: { title: x.title, authors: x.authors, year: x.year, abstract: x.abstract, doi: x.doi, arxiv: x.arxiv, branches: x.branches } });
+  }
 
   // ---------- Saved comparisons (Library): every table and comparison map kept on this computer ----------
   const hist = { items: [], q: "", kind: "all" };

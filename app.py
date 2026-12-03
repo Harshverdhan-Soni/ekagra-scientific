@@ -1889,7 +1889,7 @@ import scientific  # noqa: E402
 scientific.init_app(app, cfg=cfg, save_env=save_env, version=APP_VERSION, remember_mode=remember_mode,
                     cache_dir=CACHE_DIR, llm=llm, busy_msg=busy_msg, provider=provider,
                     llm_stream=llm_stream, char_budget=CHAR_BUDGET, has_key=provider_has_key,
-                    ai_last=lambda: (getattr(AI_LAST, "finish", None), getattr(AI_LAST, "model", None)))
+                    ai_last=lambda: (getattr(AI_LAST, "finish", None), getattr(AI_LAST, "model", None)), youtube_search=youtube_search)
 
 
 if __name__ == "__main__":

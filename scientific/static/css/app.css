@@ -500,3 +500,32 @@ a.btn-ghost{text-decoration:none;color:var(--ink);display:inline-flex;align-item
 .empty.soon{margin-top:10px}
 .hist-tools input,.hist-tools select{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px;color:var(--ink);background:var(--card);font-family:inherit}
 .hist-tools input:focus,.hist-tools select:focus{border-color:var(--research);outline:0}
+
+/* ---------- Explainer videos ---------- */
+.modal.vid{width:min(980px,calc(100vw - 32px));max-height:calc(100vh - 40px);display:flex;flex-direction:column}
+.modal.vid .modal-head h2{font-size:16.5px;line-height:1.3}
+.vm-kicker{margin:0 0 2px;font-size:12px;color:var(--muted)}
+.vp{display:flex;flex-direction:column;gap:10px}
+.vp-bar{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.vp-bar .field.inline{flex-direction:row;align-items:center;gap:8px;margin:0}
+.vp-bar .field.inline span{font-size:13px;color:var(--muted)}
+.vp-bar .vp-again{margin-left:auto}
+.vp-player{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;overflow:hidden}
+.vp-player iframe,.vp-player .vp-frame{position:absolute;inset:0;width:100%;height:100%;border:0}
+.vp-list{display:flex;flex-direction:column;gap:8px}
+.vp-item{display:grid;grid-template-columns:132px 1fr;gap:12px;padding:8px;border:1px solid var(--line);border-radius:10px;cursor:pointer;background:var(--card)}
+.vp-item:hover{border-color:var(--research)}
+.vp-item.on{border-color:var(--research);box-shadow:inset 3px 0 0 var(--research)}
+.vp-item img{width:132px;aspect-ratio:16/9;object-fit:cover;border-radius:6px;background:var(--line)}
+.vp-meta{display:flex;flex-direction:column;gap:3px;min-width:0}
+.vp-meta b{font-size:14px;line-height:1.3;color:var(--head)}
+.vp-meta .hint{margin:0}
+.vp-meta a{font-size:12px;color:var(--research);align-self:flex-start}
+.vp-why{font-size:13px;color:var(--ink)}
+.vk{font-size:11.5px;font-weight:600;align-self:flex-start;border-radius:6px;padding:0 6px;line-height:19px;border:1px solid var(--line);color:var(--muted)}
+.vk.talk,.vk.paper{color:#16a34a;border-color:#16a34a66}
+.vp-note{margin:0}
+.vp-foot{margin:0}
+#videoPane .vp-item{grid-template-columns:104px 1fr}
+#videoPane .vp-item img{width:104px}
+.modal.vid .vp-player{width:min(100%,calc(52vh * 16 / 9));margin:0 auto}

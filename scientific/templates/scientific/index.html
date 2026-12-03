@@ -222,12 +222,14 @@
           <button class="sp-tab" role="tab" data-pane="roadmap"><span aria-hidden="true">◇</span> <span data-i18n="pane.roadmap">Roadmap</span></button>
           <button class="sp-tab" role="tab" data-pane="notes"><span aria-hidden="true">¶</span> <span data-i18n="pane.notes">Notes</span></button>
           <button class="sp-tab" role="tab" data-pane="ask"><span aria-hidden="true">?</span> <span data-i18n="pane.ask">Ask</span></button>
+          <button class="sp-tab" role="tab" data-pane="video"><span aria-hidden="true">▶</span> <span data-i18n="pane.video">Video</span></button>
         </nav>
         <div class="sp-body">
           <div class="sp-pane" data-pane="about" id="aboutPane"></div>
           <div class="sp-pane" data-pane="roadmap" id="roadmapPane" hidden></div>
           <div class="sp-pane" data-pane="notes" id="notesPane" hidden></div>
           <div class="sp-pane full" data-pane="ask" id="askPane" hidden></div>
+          <div class="sp-pane" data-pane="video" id="videoPane" hidden></div>
         </div>
       </aside>
     </div>
@@ -321,6 +323,13 @@
   </form>
   <div class="modal-foot"><button class="btn-ghost" data-close data-i18n="set.cancel">Cancel</button>
     <button class="btn-primary" id="arxivGo" data-i18n="ax.go">Open paper</button></div>
+</div>
+
+<!-- Explainer videos for a search result -->
+<div class="modal vid" id="vidModal" role="dialog" aria-modal="true" aria-labelledby="vidTitle" hidden>
+  <div class="modal-head"><div><p class="vm-kicker" data-i18n="vid.kicker">Explainer videos for</p><h2 id="vidTitle"></h2></div>
+    <button class="icon-btn" data-close aria-label="Close">✕</button></div>
+  <div class="modal-body" id="vidBody"></div>
 </div>
 
 <!-- Adding a paper: progress -->

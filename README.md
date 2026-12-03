@@ -138,6 +138,13 @@ are read in full; others from their abstract (marked). Numbers not found in the 
 it as a PDF (A4 landscape, maths and Hindi included; made with Edge or Chrome in the background, or through the
 print dialog's "Save as PDF" if neither is installed), an Excel file (.xlsx) or Markdown.
 
+**Explainer videos.** Press **▶ Video** on a search result, or open a paper's **Video** tab. The app searches
+YouTube for the paper's title (and, if needed, its topic; each search uses about 1% of a key's free daily quota),
+then the AI checks every video against the paper's abstract and labels it honestly: 🎤 *Talk on this paper*,
+📘 *Explains this paper*, or 💡 *Explains the topic*. A video can only claim the paper if its title matches and it
+is not older than the paper. Choose English, Hindi or any language. Picks are saved in `cache/sci/videos/` for
+60 days and shared between search and the library. Uses the YouTube key from Settings (same key as ekagra).
+
 **Saved comparisons (Library).** Every comparison table and two-paper comparison map is kept on this computer
 (`cache/sci/tables/`, `cache/sci/compare/`) with no expiry, and listed in **Library → Saved comparisons**. Filter by
 title or focus, open one any time (no internet needed), or delete it. Comparing the same papers with the same focus

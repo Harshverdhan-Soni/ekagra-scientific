@@ -453,3 +453,28 @@ Object.assign(I18N.hi, {
   "hist.empty": "अभी कोई तुलना नहीं। खोज या पेपर में दो या अधिक पेपरों पर “+ तुलना” दबाएँ, या किसी पेपर के रोडमैप टैब में तुलना करें।",
   "hist.savedHere": "इस कंप्यूटर पर सहेजा गया (लाइब्रेरी)"
 });
+
+Object.assign(I18N.en, {
+  "pane.video": "Video", "vid.btn": "Video", "vid.kicker": "Explainer videos for", "vid.lang": "Video language",
+  "vid.any": "Any", "vid.again": "Find again",
+  "vid.step.search": "Searching YouTube", "vid.step.searchQ": "Searching YouTube for “{q}”",
+  "vid.step.judge": "Checking which videos fit the paper", "vid.step.judgeN": "Checking {n} videos against the paper",
+  "vid.k.talk": "Talk on this paper", "vid.k.paper": "Explains this paper", "vid.k.topic": "Explains the topic",
+  "vid.views": "{n} views", "vid.onYT": "Open on YouTube",
+  "vid.none": "No helpful video found for this paper. Try another language or Find again later.",
+  "vid.onlyTopic": "No video about this exact paper was found; these explain its topic or method.",
+  "vid.saved": "Saved {d}", "vid.judgedBy": "picked by {n} from {c} videos", "vid.noJudge": "ordered by title match (AI was unavailable)",
+  "vid.openSettings": "Open Settings"
+});
+Object.assign(I18N.hi, {
+  "pane.video": "वीडियो", "vid.btn": "वीडियो", "vid.kicker": "इस पेपर के व्याख्या वीडियो", "vid.lang": "वीडियो की भाषा",
+  "vid.any": "कोई भी", "vid.again": "फिर से खोजें",
+  "vid.step.search": "YouTube पर खोज", "vid.step.searchQ": "YouTube पर “{q}” की खोज",
+  "vid.step.judge": "जाँच कि कौन-से वीडियो पेपर से मेल खाते हैं", "vid.step.judgeN": "{n} वीडियो की पेपर से जाँच",
+  "vid.k.talk": "इस पेपर पर व्याख्यान", "vid.k.paper": "यह पेपर समझाता है", "vid.k.topic": "विषय समझाता है",
+  "vid.views": "{n} बार देखा गया", "vid.onYT": "YouTube पर खोलें",
+  "vid.none": "इस पेपर के लिए कोई उपयोगी वीडियो नहीं मिला। दूसरी भाषा आज़माएँ या बाद में फिर खोजें।",
+  "vid.onlyTopic": "ठीक इसी पेपर पर कोई वीडियो नहीं मिला; ये इसके विषय या विधि को समझाते हैं।",
+  "vid.saved": "सहेजा गया {d}", "vid.judgedBy": "{n} ने {c} वीडियो में से चुना", "vid.noJudge": "शीर्षक मिलान के क्रम में (AI उपलब्ध नहीं था)",
+  "vid.openSettings": "सेटिंग्स खोलें"
+});
