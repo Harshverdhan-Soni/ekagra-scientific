@@ -227,10 +227,16 @@ def first_wait(fast):
     return int(cfg("FIRST_TOKEN_TIMEOUT", "25" if fast else "75"))
 
 
+# Why the last AI answer on this thread ended (e.g. STOP, MAX_TOKENS, RECITATION, SAFETY) and which model
+# wrote it. Read by ekagra. Scientific to explain or recover from answers that stop early.
+AI_LAST = threading.local()
+
+
 def llm_stream(system, prompt, max_tokens=4000, youtube_url=None, fast=False, use=None, json_mode=False):
     """Yield the answer in small text chunks as it is written.
     May also yield {"switch": message} when it has to fall back to another model."""
     p = use or provider()
+    AI_LAST.finish, AI_LAST.model = None, None
 
     if p == "gemini":
         parts = [{"text": prompt}]
@@ -270,6 +276,10 @@ def llm_stream(system, prompt, max_tokens=4000, youtube_url=None, fast=False, us
                 continue
             try:
                 for ev in sse_json(r):
+                    block = (ev.get("promptFeedback") or {}).get("blockReason")
+                    if block:
+                        AI_LAST.finish, AI_LAST.model = f"BLOCKED_{block}", model
+                        app.logger.info("gemini %s blocked the prompt: %s", model, block)
                     for c in ev.get("candidates") or []:
                         for pt in c.get("content", {}).get("parts", []):
                             if pt.get("text") and not pt.get("thought"):
@@ -278,6 +288,10 @@ def llm_stream(system, prompt, max_tokens=4000, youtube_url=None, fast=False, us
                                     app.logger.info("gemini %s first words after %.1fs (thinking=%s)",
                                                     model, time.time() - t0, thinking_config(model, fast))
                                 yield pt["text"]
+                        if c.get("finishReason"):
+                            AI_LAST.finish, AI_LAST.model = c["finishReason"], model
+                            if c["finishReason"] != "STOP":
+                                app.logger.info("gemini %s stopped early: %s", model, c["finishReason"])
             except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as e:
                 if started:
                     raise RuntimeError(f"the connection to Gemini dropped mid-answer ({e})")
@@ -313,9 +327,12 @@ def llm_stream(system, prompt, max_tokens=4000, youtube_url=None, fast=False, us
                 app.logger.info("groq model %s unavailable: %s", model, e)
                 continue
             for ev in sse_json(r):
-                delta = (ev.get("choices") or [{}])[0].get("delta", {}).get("content")
+                ch = (ev.get("choices") or [{}])[0]
+                delta = ch.get("delta", {}).get("content")
                 if delta:
                     yield delta
+                if ch.get("finish_reason"):
+                    AI_LAST.finish, AI_LAST.model = ch["finish_reason"], model
             return
         raise ModelBusy(f"Groq could not answer right now ({last}).")
 
@@ -1871,7 +1888,8 @@ import scientific  # noqa: E402
 
 scientific.init_app(app, cfg=cfg, save_env=save_env, version=APP_VERSION, remember_mode=remember_mode,
                     cache_dir=CACHE_DIR, llm=llm, busy_msg=busy_msg, provider=provider,
-                    llm_stream=llm_stream, char_budget=CHAR_BUDGET, has_key=provider_has_key)
+                    llm_stream=llm_stream, char_budget=CHAR_BUDGET, has_key=provider_has_key,
+                    ai_last=lambda: (getattr(AI_LAST, "finish", None), getattr(AI_LAST, "model", None)))
 
 
 if __name__ == "__main__":

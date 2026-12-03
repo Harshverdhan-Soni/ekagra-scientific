@@ -28,7 +28,8 @@ tag the leaves that matter for it.
 ACCURACY RULES (most important)
 - Every number, name, equation and result must come from the paper. Never invent or estimate results.
 - Copy numbers exactly as printed. If the paper is ambiguous, say so in the node.
-- Explain in your own words (no long quotes). Plain, clear English for a graduate student.
+- Write everything in your own words: never copy sentences from the paper (quote at most a few words,
+  e.g. a method's name). Plain, clear English for a graduate student.
 - Every leaf gives "p": the page number (from the === Page N === markers) where its content is stated.
 
 STRUCTURE
@@ -113,18 +114,19 @@ def build_prompt(meta: dict, pages: list[str], focus: str, limit: int) -> tuple[
 COMPARE_SYSTEM = SYSTEM.split("STRUCTURE")[0].replace(
     "You turn a research paper into a study roadmap", "You compare TWO research papers (A and B) as one study roadmap") + r"""
 STRUCTURE (a comparison graph)
-- sections: 6-10 spine nodes, each a point of comparison that fits these two papers, in a sensible order,
+- sections: 5-8 spine nodes, each a point of comparison that fits these two papers, in a sensible order,
   e.g. Problem, Core idea, Model/architecture, Theory, Data, Evaluation setup, Results, Cost/efficiency,
   Limitations, When to use which. "sec" is a short tag ("Problem", "Results"). body: 1-3 short paragraphs
   saying how A and B compare on this point: what is shared, what differs, which is stronger and why.
   novel=true where one paper clearly goes beyond the other. "mn": 1-2 words for the 4-7 pipeline sections.
-- leaves ("nodes"): for every section 2-4 leaves from paper A ("paper":"A") and 2-4 from paper B
-  ("paper":"B"); if one paper says nothing on a point, add one leaf saying so. label: 2-7 words. t: concept |
+- leaves ("nodes"): for every section 1-3 leaves from paper A ("paper":"A") and 1-3 from paper B
+  ("paper":"B"); if one paper says nothing on a point, add one leaf saying so. Keep each body to 1-2
+  sentences: this map must stay compact. label: 2-7 words. t: concept |
   method | model | eq | data | result. "p" = page number in THAT paper (from its own === Paper X, Page N ===
   markers). body, eqs, table, hook as for a single paper; tables keep each paper's exact numbers.
 - links: connect each leaf to its counterpart in the other paper on the same point, and to related leaves.
 - pipeline: 4-7 section ids, the order to read the comparison.
-- stats: 3-6 headline numbers, each label starting "A:" or "B:" ({"v":"41%","l":"A: less context"}).
+- stats: 3-4 headline numbers, each label starting "A:" or "B:" ({"v":"41%","l":"A: less context"}).
 - title: "A short name vs B short name". eyebrow: "Paper comparison · A first author Year · B first author Year".
   thesis: 2-3 sentences on how the papers relate. citation: both references, "A: ...; B: ...".
 
@@ -138,7 +140,7 @@ FLAGS & GAPS (verified only)
 - opportunity: problems neither paper solves, or ways to combine them, especially for the reader's focus.
 - links: the leaves involved (from both papers).
 
-GLOSSARY: acronyms from both papers.
+GLOSSARY: the acronyms used in this map (at most 15).
 
 """ + "MATHS" + SYSTEM.split("MATHS", 1)[1].replace('"sections":[{"id":"s1","sec":"§1"', '"sections":[{"id":"s1","sec":"Problem"').replace(
     '"nodes":[{"id":"n1","s":"s1","side":"L"', '"nodes":[{"id":"n1","s":"s1","paper":"A"')
@@ -171,6 +173,74 @@ def parse_json(text: str) -> dict:
         if a >= 0 and b > a:
             return json.loads(t[a:b + 1])
         raise
+
+
+def salvage_json(text: str):
+    """Parse the AI's JSON; if it was cut off, keep everything that arrived complete.
+    -> (dict or None, was_cut)."""
+    t = re.sub(r"^```(?:json)?\s*|\s*```$", "", (text or "").strip())
+    try:
+        return json.loads(t), False
+    except ValueError:
+        pass
+    start = t.find("{")
+    if start < 0:
+        return None, True
+    stack, safe, in_str, esc = [], [], False, False
+    for i in range(start, len(t)):
+        ch = t[i]
+        if in_str:
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == '"':
+                in_str = False
+            continue
+        if ch == '"':
+            in_str = True
+        elif ch in "{[":
+            stack.append(ch)
+        elif ch in "}]":
+            if not stack:
+                break
+            stack.pop()
+            safe.append((i + 1, tuple(stack)))
+            if not stack:
+                break
+    for pos, st in reversed(safe[-400:]):
+        frag = t[start:pos].rstrip().rstrip(",")
+        tail = "".join("}" if c == "{" else "]" for c in reversed(st))
+        try:
+            d = json.loads(frag + tail)
+            if isinstance(d, dict):
+                return d, True
+        except ValueError:
+            continue
+    return None, True
+
+
+STOP_REASONS = {
+    "MAX_TOKENS": "it reached its length limit", "length": "it reached its length limit",
+    "RECITATION": "it was copying text from the paper word for word",
+    "SAFETY": "its safety filter stopped it", "PROHIBITED_CONTENT": "its content filter stopped it",
+    "BLOCKLIST": "its content filter stopped it", "SPII": "its privacy filter stopped it",
+    "MALFORMED_FUNCTION_CALL": "it produced a malformed answer", "OTHER": "of an unspecified problem on its side",
+}
+
+
+def stop_reason_text(finish) -> str:
+    if not finish or finish in ("STOP", "stop"):
+        return ""
+    if str(finish).startswith("BLOCKED_"):
+        return "it refused the request (" + str(finish)[8:].lower().replace("_", " ") + ")"
+    return STOP_REASONS.get(finish, f"of '{finish}'")
+
+
+RETRY_NOTE = """
+
+IMPORTANT (second attempt: the first answer stopped early): keep the JSON compact (short bodies, fewer
+leaves if needed) and write every sentence in your own words; do not copy any sentence from the paper."""
 
 
 def _s(x, n=4000) -> str:
@@ -641,7 +711,8 @@ def load(path: Path) -> dict | None:
         return None
 
 
-def add_app_flags(data: dict, dropped: list[str], missing: list[tuple[str, str]], pages_read, total, math_fixed: int = 0) -> None:
+def add_app_flags(data: dict, dropped: list[str], missing: list[tuple[str, str]], pages_read, total, math_fixed: int = 0,
+                  cut: str = "") -> None:
     """Make the app's own checks visible in the Flags & gaps panel."""
     ids = {n["label"]: n["id"] for n in data["nodes"]}
     if missing:
@@ -666,3 +737,8 @@ def add_app_flags(data: dict, dropped: list[str], missing: list[tuple[str, str]]
     elif pages_read < total:
         app_note += f" Only pages 1-{pages_read} of {total} fitted the AI's limit."
     data["flagsNote"] = (note + " " + app_note).strip()
+    if cut:                                   # first in the panel: the most important thing to know
+        data["flags"].insert(0, {"kind": "missing", "title": "The AI's answer was cut short",
+                                 "body": f"The AI stopped before finishing because {cut}. Everything shown arrived complete, "
+                                         "but some branches, flags or glossary entries may be missing. Remake to try again.",
+                                 "links": []})

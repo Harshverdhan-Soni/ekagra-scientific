@@ -378,3 +378,6 @@ Object.assign(I18N.hi, {
   "srch.cached": "आज की सहेजी गई खोज से", "about.src.OpenAlex": "OpenAlex (खोज परिणाम)",
   "set.openalex": "OpenAlex API key (मुफ़्त; पेपर खोज के लिए)"
 });
+
+Object.assign(I18N.en, { "rm.cut": "incomplete: the AI stopped early (Remake to try again)" });
+Object.assign(I18N.hi, { "rm.cut": "अधूरा: AI बीच में रुक गया (फिर से बनाएँ)" });

@@ -249,11 +249,11 @@ def plan(problem: str, domains_text: str, llm) -> dict:
             "arxiv_terms": terms}
 
 
-def judge(problem: str, items: list[dict], llm, batch: int = 40) -> None:
+def judge(problem: str, items: list[dict], llm, batch: int = 25) -> None:
     """Adds "score" and "how" to each item (in place). Batches keep each AI call small."""
     for start in range(0, len(items), batch):
         chunk = items[start:start + batch]
-        lines = "\n".join(f'c{k}: {x["title"]} ({x.get("year") or ""}). {x.get("abstract", "")[:420]}'
+        lines = "\n".join(f'c{k}: {x["title"]} ({x.get("year") or ""}). {x.get("abstract", "")[:320]}'
                           for k, x in enumerate(chunk))
         prompt = f"Problem: {problem}\n\nCandidates:\n{lines}\n\nReturn the JSON for all {len(chunk)} candidates."
         try:

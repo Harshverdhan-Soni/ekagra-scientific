@@ -361,6 +361,7 @@
         <span>★ ${esc(t("rm.relevant", { n: c.relevant || 0 }))}</span><span>⚑ ${esc(t("rm.flags", { n: c.flags || 0 }))}</span>
         ${unv ? `<span class="chk">${esc(t("rm.unverified", { n: unv }))}</span>` : ""}
         ${partial ? `<span class="chk">${esc(t("rm.partialAny"))}</span>` : ""}
+        ${i.cut ? `<span class="chk" title="${esc(i.cut)}">⚠ ${esc(t("rm.cut"))}</span>` : ""}
         <span>${esc(t("rm.by", { n: i.by, d: fmtDate(i.created) }))}</span></div>
       <iframe class="rm-frame" title="${esc(t(kind === "own" ? "card.roadmap.t" : "cmp.title"))}" src="${frameSrc}"></iframe>`;
   }

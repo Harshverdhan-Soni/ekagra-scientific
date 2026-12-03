@@ -16,7 +16,7 @@ from flask import Blueprint, Response, abort, jsonify, render_template, request,
 
 from . import papers, qa, roadmap, search
 
-SCI_VERSION = "0.8"
+SCI_VERSION = "0.9"
 
 # Scientific-only settings (stored in the same .env as ekagra's).
 SECRET_KEYS = {"SEMANTIC_SCHOLAR_API_KEY", "OPENALEX_API_KEY"}
@@ -265,7 +265,53 @@ def _write_json(use, system, prompt, progress):
     progress["text"] = "".join(buf)
 
 
-def _finish(data, raw, pages_all, use, who, pages_read, totals, *, expand_ctx=None, compare=None):
+def _save_debug(kind: str, text: str, finish, model) -> None:
+    """Keep the AI's raw answer when it could not be used (cache/sci/debug, last 10), to diagnose."""
+    folder = _host["cache_dir"] / "sci" / "debug"
+    folder.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    (folder / f"{stamp}-{kind}.txt").write_text(f"model: {model}\nfinish: {finish}\nchars: {len(text)}\n\n{text}",
+                                                encoding="utf-8")
+    for old in sorted(folder.glob("*.txt"))[:-10]:
+        old.unlink(missing_ok=True)
+
+
+def _ai_last():
+    f = _host.get("ai_last")
+    return f() if f else (None, None)
+
+
+def _generate(use, who, system, prompt, kind, res, enough=12):
+    """Write the roadmap/comparison JSON. A cut-off answer keeps what arrived complete; if too little
+    arrived, try once more asking for a compact answer in the AI's own words.
+    Sets res = {"raw": dict, "cut": reason text or ""} or {"error": message}."""
+    for attempt in (1, 2):
+        out = {}
+        try:
+            yield from _write_json(use, system + (roadmap.RETRY_NOTE if attempt == 2 else ""), prompt, out)
+        except Exception as e:  # noqa: BLE001
+            res["error"] = _ai_error(who, e, "the comparison" if kind == "compare" else "the roadmap")
+            return
+        text = out.get("text", "")
+        finish, model = _ai_last()
+        raw, cut = roadmap.salvage_json(text)
+        nodes = len(raw.get("nodes") or []) if isinstance(raw, dict) else 0
+        usable = isinstance(raw, dict) and raw.get("sections") and nodes >= 4
+        why = roadmap.stop_reason_text(finish) or ("its answer ended unfinished" if cut else "")
+        if usable and (not cut or nodes >= enough or attempt == 2):
+            res.update(raw=raw, cut=why if cut else "", model=model)
+            return
+        _save_debug(kind, text, finish, model)
+        if attempt == 1:
+            yield _ev("note", text=f"{who} stopped early" + (f" because {why}" if why else "")
+                      + f" ({len(text):,} characters). Trying once more…")
+    res["error"] = (f"{who} stopped early twice" + (f" because {why}" if why else "")
+                    + ", so the " + ("comparison" if kind == "compare" else "roadmap") + " could not be made. "
+                    + ("Gemini's main model is often busy at peak hours, and its backup model is weaker; "
+                       "try again in a few minutes." if use == "gemini" else "Try again in a few minutes."))
+
+
+def _finish(data, raw, pages_all, use, who, pages_read, totals, *, expand_ctx=None, compare=None, cut=""):
     """Shared checks after the AI has written a roadmap: add leaves to thin sections (single paper),
     mark up maths left as plain text, check numbers, record the app's checks as flags."""
     fixes_extra = []
@@ -285,7 +331,7 @@ def _finish(data, raw, pages_all, use, who, pages_read, totals, *, expand_ctx=No
         yield _ev("note", text="Marking up maths written as plain text…")
         fixed = roadmap.repair_math(data, _ai_text(use))
     dropped, missing = roadmap.check_numbers(data, pages_all)
-    roadmap.add_app_flags(data, dropped, missing, pages_read, totals if not compare else list(compare), fixed)
+    roadmap.add_app_flags(data, dropped, missing, pages_read, totals if not compare else list(compare), fixed, cut)
     return data, fixes_extra, dropped, missing
 
 
@@ -300,29 +346,28 @@ def roadmap_events(pid: str, focus: str):
     who = _name(use)
     prompt, pages_read = roadmap.build_prompt(meta, pages, focus, max(limit - 9_000, 8_000))
     yield _ev("step", step="write", by=who, note=note)
-    out = {}
-    try:
-        yield from _write_json(use, roadmap.SYSTEM, prompt, out)
-    except Exception as e:  # noqa: BLE001
-        yield _ev("error", code="ai", message=_ai_error(who, e))
+    g = {}
+    yield from _generate(use, who, roadmap.SYSTEM, prompt, "roadmap", g, enough=20)
+    if "error" in g:
+        yield _ev("error", code="ai", message=g["error"])
         return
     yield _ev("step", step="check")
+    raw = g["raw"]
     try:
-        raw = roadmap.parse_json(out["text"])
         data, fixes = roadmap.normalise(raw, len(pages))
     except Exception:  # noqa: BLE001
-        yield _ev("error", code="badjson",
-                  message=f"{who} returned a roadmap the app could not read (it may have been cut off). Try again.")
+        yield _ev("error", code="badjson", message=f"{who} returned a roadmap the app could not use. Try again.")
         return
     paper_text, _ = roadmap.paper_text(pages, max(limit - 12_000, 8_000))
     res = {}
     def run():
         res["v"] = yield from _finish(data, raw, pages, use, who, pages_read, len(pages),
-                                      expand_ctx=(focus, paper_text))
+                                      expand_ctx=(focus, paper_text), cut=g["cut"])
     yield from run()
     data, more, dropped, missing = res["v"]
     info = roadmap.save(st.folder(pid) / "roadmap.json", data, focus, who, pages_read, len(pages),
-                        sorted(set(fixes + more)), dropped, missing)
+                        sorted(set(fixes + more)), dropped, missing,
+                        extra={"cut": g["cut"], "model": g.get("model") or ""})
     st.update(pid, roadmap=info["created"])
     _remember_focus(focus)
     yield _ev("done", info=info)
@@ -621,7 +666,8 @@ def _compares_of(pid: str) -> list[dict]:
             out.append({"a": a, "b": b, "other": other["id"], "other_title": other.get("title", ""),
                         "created": rm["info"]["created"], "focus": rm["info"]["focus"], "by": rm["info"]["by"],
                         "counts": rm["info"]["counts"], "unverified": len(rm["info"].get("unverified", [])),
-                        "pages_read": rm["info"]["pages_read"], "pages": rm["info"]["pages"]})
+                        "pages_read": rm["info"]["pages_read"], "pages": rm["info"]["pages"],
+                        "cut": rm["info"].get("cut", "")})
     return sorted(out, key=lambda x: x["created"], reverse=True)
 
 
@@ -640,28 +686,27 @@ def compare_events(a: str, b: str, focus: str):
     if note:
         note = note.replace("This paper is too long", "These two papers are too long").replace("only its first pages", "only their first pages")
     yield _ev("step", step="write", by=who, note=note)
-    out = {}
-    try:
-        yield from _write_json(use, roadmap.COMPARE_SYSTEM, prompt, out)
-    except Exception as e:  # noqa: BLE001
-        yield _ev("error", code="ai", message=_ai_error(who, e).replace("the roadmap", "the comparison"))
+    g = {}
+    yield from _generate(use, who, roadmap.COMPARE_SYSTEM, prompt, "compare", g, enough=10)
+    if "error" in g:
+        yield _ev("error", code="ai", message=g["error"])
         return
     yield _ev("step", step="check")
+    raw = g["raw"]
     try:
-        raw = roadmap.parse_json(out["text"])
         data, fixes = roadmap.normalise(raw, max(len(pa), len(pb)), compare=(len(pa), len(pb)))
     except Exception:  # noqa: BLE001
-        yield _ev("error", code="badjson",
-                  message=f"{who} returned a comparison the app could not read (it may have been cut off). Try again.")
+        yield _ev("error", code="badjson", message=f"{who} returned a comparison the app could not use. Try again.")
         return
     res = {}
     def run():
         res["v"] = yield from _finish(data, raw, pa + pb, use, who, [na, nb], max(len(pa), len(pb)),
-                                      compare=(len(pa), len(pb)))
+                                      compare=(len(pa), len(pb)), cut=g["cut"])
     yield from run()
     data, more, dropped, missing = res["v"]
     info = roadmap.save(_cmp_path(a, b), data, focus, who, [na, nb], [len(pa), len(pb)],
-                        sorted(set(fixes + more)), dropped, missing, extra={"a": a, "b": b})
+                        sorted(set(fixes + more)), dropped, missing,
+                        extra={"a": a, "b": b, "cut": g["cut"], "model": g.get("model") or ""})
     _remember_focus(focus)
     yield _ev("done", info=info)
 
@@ -720,14 +765,14 @@ def paper_delete(pid):
 
 
 def init_app(app, *, cfg, save_env, version, remember_mode, cache_dir, llm, busy_msg, provider,
-             llm_stream, char_budget, has_key):
+             llm_stream, char_budget, has_key, ai_last=None):
     """Called once by app.py. The host passes its helpers in (settings, the AI call with its
     provider fallback, busy messages), so this module never imports app.py (which may be running
     as __main__)."""
     _host.update(cfg=cfg, save_env=save_env, version=version, remember_mode=remember_mode,
                  store=papers.Store(cache_dir), cache_dir=Path(cache_dir),
                  llm=llm, busy_msg=busy_msg, provider=provider,
-                 llm_stream=llm_stream, char_budget=char_budget, has_key=has_key)
+                 llm_stream=llm_stream, char_budget=char_budget, has_key=has_key, ai_last=ai_last)
     app.config.setdefault("MAX_CONTENT_LENGTH", papers.MAX_PDF_BYTES + 1024 * 1024)
     app.register_blueprint(bp)
     app.register_blueprint(api)
