@@ -194,6 +194,8 @@ def youtube_problem(e: Exception) -> tuple[str, str]:
     except Exception:  # noqa: BLE001
         body = ""
     low = (t + " " + body).lower()
+    if "proxy" in low or "tunnel" in low or "connection" in low or "timed out" in low:
+        return "net", "Could not reach YouTube (network or firewall). Check the internet connection and try again."
     if "missing" in low and "key" in low:
         return "key", "Add a YouTube API key in Settings (⚙) to find videos. It is free from Google Cloud."
     if "quotaexceeded" in low or "dailylimitexceeded" in low:
@@ -204,3 +206,161 @@ def youtube_problem(e: Exception) -> tuple[str, str]:
     if "403" in t:
         return "key", "YouTube refused the request (403). Check that the YouTube Data API is enabled for your key."
     return "net", "Could not reach YouTube. Check the internet connection and try again."
+
+
+# --------------------------------------------------------------------------- 5b: video times <-> paper sections
+HEAD_RE = re.compile(r"^(?P<num>(?P<ar>\d{1,2})(?P<sub>\.\d{1,2})?\.?|(?P<ro>[IVX]{1,5})\.|(?P<le>[A-Z])\.)\s+"
+                     r"(?P<title>[A-Z][\w ,:;&'’\-–/()+?]{2,80})$")
+NAMED = re.compile(r"^(abstract|introduction|related work|background|preliminaries|method|methods|methodology|approach|"
+                   r"experiments?|experimental setup|evaluation|results|results and discussion|discussion|analysis|"
+                   r"conclusions?|limitations|future work|case stud(y|ies))$", re.I)
+GENERIC = ["Introduction and problem", "Method / approach", "Experiments and results", "Conclusion and limitations"]
+
+
+def paper_headings(pages: list[str], limit: int = 45) -> list[dict]:
+    """Section headings found in the paper's text: [{title, page, level}] in reading order, up to References."""
+    out, seen, last_roman = [], set(), 0
+    for pno, text in enumerate(pages, start=1):
+        for line in text.splitlines():
+            line = " ".join(line.split())
+            if not line or len(line) > 90 or line.endswith((".", ",")) or len(line.split()) > 11:
+                continue
+            low = line.lower()
+            if re.fullmatch(r"(\d{1,2}\.?|[ivx]{1,5}\.)?\s*(references|bibliography|acknowledg(e)?ments?)", low):
+                return _trim(out, limit)
+            m = HEAD_RE.match(line)
+            level = 0
+            if m:
+                level = 1 if (m.group("ro") or (m.group("ar") and not m.group("sub"))) else 2
+                if m.group("ar") and int(m.group("ar")) > 30:
+                    continue
+                if m.group("ro"):
+                    val = roman(m.group("ro"))
+                    if val <= last_roman:          # "I. Limitations" after "VII.": a lettered sub-heading
+                        level = 2
+                    else:
+                        last_roman = val
+            elif NAMED.match(line):
+                level = 1
+            if not level:
+                continue
+            key = low
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append({"title": line, "page": pno, "level": level})
+    return _trim(out, limit)
+
+
+def roman(r: str) -> int:
+    vals = {"I": 1, "V": 5, "X": 10}
+    total = 0
+    for i, ch in enumerate(r):
+        v = vals[ch]
+        total += -v if i + 1 < len(r) and vals[r[i + 1]] > v else v
+    return total
+
+
+def _trim(heads: list[dict], limit: int) -> list[dict]:
+    """All main headings; sub-headings only while there is room."""
+    if len(heads) <= limit:
+        return heads
+    room = limit - sum(1 for h in heads if h["level"] == 1)
+    out = []
+    for h in heads:
+        if h["level"] == 1:
+            out.append(h)
+        elif room > 0:
+            out.append(h)
+            room -= 1
+    return out
+
+
+MATCH_SYSTEM = """You link a video about a research paper to the paper's own sections.
+
+You get the paper's section headings (numbered H0, H1, ...) and the video's transcript in blocks that start
+with [mm:ss] times. For every heading the video really discusses, give the time where that discussion starts
+and where it ends, and one short line (max 18 words, in {lang}) on what the video says there.
+- Use only times that appear in the transcript blocks.
+- Leave out headings the video does not discuss. Do not guess.
+- A heading may be covered in a different order than in the paper; that is fine.
+- Prefer main headings; add a sub-heading only when the video spends real time on it.
+
+Return ONLY JSON: {{"sections": [{{"h": 3, "start": "12:40", "end": "18:05", "note": "..."}}],
+ "summary": "one sentence (in {lang}) on how closely the video follows the paper"}}"""
+
+
+def match_prompt(paper_title: str, heads: list[dict], blocks: list[str], limit: int) -> tuple[str, bool]:
+    hl = "\n".join(f"H{i}: {h['title']}" + (f" (page {h['page']})" if h.get("page") else "") for i, h in enumerate(heads))
+    text, cut = "", False
+    for b in blocks:
+        if len(text) + len(b) + 1 > limit:
+            cut = True
+            break
+        text += b + "\n"
+    return f"PAPER: {paper_title}\n\nSECTION HEADINGS\n{hl}\n\nVIDEO TRANSCRIPT\n{text}", cut
+
+
+def to_seconds(ts) -> int | None:
+    if isinstance(ts, (int, float)):
+        return int(ts)
+    m = re.fullmatch(r"\s*\[?(?:(\d{1,2}):)?(\d{1,3}):(\d{2})\]?\s*", str(ts or ""))
+    if not m:
+        return None
+    h, mi, s = int(m.group(1) or 0), int(m.group(2)), int(m.group(3))
+    return h * 3600 + mi * 60 + s
+
+
+def block_starts(blocks: list[str]) -> list[int]:
+    out = []
+    for b in blocks:
+        s = to_seconds(b.split("]", 1)[0] + "]") if b.startswith("[") else None
+        if s is not None:
+            out.append(s)
+    return out
+
+
+def snap(t: int, starts: list[int]) -> int:
+    """The transcript block time at or just before t (so a jump never lands mid-sentence past the point)."""
+    best = starts[0] if starts else t
+    for s in starts:
+        if s <= t + 2:
+            best = s
+        else:
+            break
+    return best
+
+
+def parse_matches(text: str, heads: list[dict], blocks: list[str], seconds: int) -> tuple[list[dict], str]:
+    m = re.search(r"\{.*\}", text or "", re.S)
+    if not m:
+        raise ValueError("no JSON")
+    data = json.loads(m.group(0))
+    starts = block_starts(blocks)
+    last = (starts[-1] + 60) if starts else seconds
+    limit = max(seconds or 0, last) + 5
+    found = {}
+    for x in data.get("sections") or []:
+        if not isinstance(x, dict):
+            continue
+        h = x.get("h")
+        if isinstance(h, str):
+            h = int(re.sub(r"\D", "", h) or -1)
+        if not isinstance(h, int) or not 0 <= h < len(heads) or h in found:
+            continue
+        st = to_seconds(x.get("start"))
+        if st is None or st > limit:
+            continue
+        st = snap(st, starts)
+        en = to_seconds(x.get("end"))
+        if en is None or en <= st or en > limit:
+            en = None
+        found[h] = {"start": st, "end": en, "note": " ".join(str(x.get("note") or "").split())[:200]}
+    out = []
+    for i, hd in enumerate(heads):
+        f = found.get(i)
+        if f is None and hd["level"] > 1:
+            continue                       # uncovered sub-headings are not listed
+        out.append({"title": hd["title"], "page": hd.get("page"), "level": hd["level"], "covered": f is not None,
+                    **(f or {"start": None, "end": None, "note": ""})})
+    return out, " ".join(str(data.get("summary") or "").split())[:300]

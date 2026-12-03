@@ -1884,12 +1884,22 @@ def post_settings():
 
 
 # ---------------------------------------------------------------- ekagra. Scientific mode
+def sci_transcript(video):
+    """A video's words for Scientific: YouTube captions, else Whisper on the audio (needs a Groq key)."""
+    try:
+        return captions_transcript(video)
+    except Exception as e:  # noqa: BLE001
+        app.logger.info("captions unavailable for %s (%s); trying Whisper", video.get("id"), e)
+        return whisper_transcript(video)
+
+
 import scientific  # noqa: E402
 
 scientific.init_app(app, cfg=cfg, save_env=save_env, version=APP_VERSION, remember_mode=remember_mode,
                     cache_dir=CACHE_DIR, llm=llm, busy_msg=busy_msg, provider=provider,
                     llm_stream=llm_stream, char_budget=CHAR_BUDGET, has_key=provider_has_key,
-                    ai_last=lambda: (getattr(AI_LAST, "finish", None), getattr(AI_LAST, "model", None)), youtube_search=youtube_search)
+                    ai_last=lambda: (getattr(AI_LAST, "finish", None), getattr(AI_LAST, "model", None)), youtube_search=youtube_search,
+                    transcript=sci_transcript, transcript_blocks=transcript_blocks)
 
 
 if __name__ == "__main__":

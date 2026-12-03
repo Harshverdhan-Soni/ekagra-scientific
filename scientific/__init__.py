@@ -975,6 +975,95 @@ def _host_log(msg: str) -> None:
         pass
 
 
+# 5b: video times <-> the paper's sections
+def _sec_path(pid: str, vid: str) -> Path:
+    return _videos_folder() / "sections" / f"{pid}__{vid}.json"
+
+
+def _clean_video(v) -> dict | None:
+    if not isinstance(v, dict) or not re.fullmatch(r"[\w-]{11}", str(v.get("id") or "")):
+        return None
+    try:
+        secs = int(v.get("seconds") or 0)
+    except (TypeError, ValueError):
+        secs = 0
+    return {"id": v["id"], "title": str(v.get("title") or "")[:300], "channel": str(v.get("channel") or "")[:120],
+            "seconds": secs, "duration": str(v.get("duration") or "")[:12], "audio_lang": str(v.get("audio_lang") or "")[:12],
+            "kind": v.get("kind") if v.get("kind") in videos.KINDS else "topic"}
+
+
+def sections_events(pid: str, video: dict, ui: str, fresh: bool):
+    path = _sec_path(pid, video["id"])
+    if not fresh and path.exists():
+        try:
+            yield _ev("done", **json.loads(path.read_text(encoding="utf-8")), cached=True)
+            return
+        except (OSError, ValueError):
+            pass
+    meta = _store().get(pid)
+    if not meta:
+        yield _ev("error", code="paper", message="Paper not found.")
+        return
+    get = _host.get("transcript")
+    if not get:
+        yield _ev("error", code="na", message="Reading video captions is not available in this build.")
+        return
+    yield _ev("step", step="listen")
+    try:
+        segs, tlang = get(video)
+    except Exception as e:  # noqa: BLE001
+        _host_log(f"transcript failed for {video['id']}: {e}")
+        yield _ev("error", code="transcript", message=(
+            "Could not get this video's words: it has no usable captions" +
+            ("" if _host["cfg"]("GROQ_API_KEY") else ", and listening to the audio needs a free Groq key in Settings") +
+            ". Try another video."))
+        return
+    blocks = _host["transcript_blocks"](segs) if _host.get("transcript_blocks") else []
+    if not blocks:
+        yield _ev("error", code="transcript", message="This video's captions are empty. Try another video.")
+        return
+    yield _ev("step", step="sections")
+    pages, _ = _passages(pid)
+    heads = videos.paper_headings(pages)
+    generic = len([h for h in heads if h["level"] == 1]) < 3
+    if generic:
+        heads = [{"title": g, "page": None, "level": 1} for g in videos.GENERIC]
+    text_len = sum(len(b) + 1 for b in blocks)
+    use, limit, _note = _roadmap_ai(text_len + 6_000)
+    who = _name(use)
+    prompt, cut = videos.match_prompt(meta.get("title", ""), heads, blocks, max(limit - 6_000, 8_000))
+    yield _ev("step", step="match", by=who)
+    system = videos.MATCH_SYSTEM.format(lang="Hindi (Devanagari)" if ui == "hi" else "English")
+    secs, summary = None, ""
+    for attempt in (1, 2):
+        out = {}
+        try:
+            yield from _write_json(use, system + (roadmap.RETRY_NOTE if attempt == 2 else ""), prompt, out)
+            secs, summary = videos.parse_matches(out.get("text", ""), heads, blocks, video["seconds"])
+            break
+        except Exception as e:  # noqa: BLE001
+            if attempt == 2:
+                yield _ev("error", code="ai", message=_ai_error(who, e, "the section links"))
+                return
+            yield _ev("note", text=f"{who} stopped early. Trying once more…")
+    res = {"video_id": video["id"], "video_title": video["title"], "sections": secs, "summary": summary,
+           "generic": generic, "cut": cut, "transcript": tlang, "by": who, "created": qa.now(),
+           "covered": sum(1 for x in secs if x["covered"])}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(res, ensure_ascii=False), encoding="utf-8")
+    yield _ev("done", **res)
+
+
+@api.post("/videos/sections")
+def video_sections():
+    b = request.get_json(force=True) or {}
+    pid, video = str(b.get("pid") or ""), _clean_video(b.get("video"))
+    if not re.fullmatch(r"[0-9a-f]{16}", pid) or not video:
+        return jsonify(error="Choose a video of one of your papers."), 400
+    ui = "hi" if b.get("ui") == "hi" else "en"
+    return _stream(sections_events(pid, video, ui, bool(b.get("fresh"))))
+
+
 @api.post("/videos")
 def videos_find():
     b = request.get_json(force=True) or {}
@@ -983,7 +1072,18 @@ def videos_find():
         return jsonify(error="Paper not found."), 404
     lang = b.get("lang") if b.get("lang") in videos.LANGS else "en"
     ui = "hi" if b.get("ui") == "hi" else "en"
-    return _stream(video_events(paper, lang, ui, bool(b.get("fresh"))))
+    pid = str(b.get("pid") or "")
+    return _stream(_with_matched(video_events(paper, lang, ui, bool(b.get("fresh"))), pid))
+
+
+def _with_matched(gen, pid: str):
+    """Adds which videos already have their sections linked to this paper."""
+    for line in gen:
+        if pid and '"type": "done"' in line[:30]:
+            d = json.loads(line)
+            d["matched"] = [v["id"] for v in d.get("videos", []) if _sec_path(pid, v["id"]).exists()]
+            line = json.dumps(d, ensure_ascii=False) + "\n"
+        yield line
 
 
 # --------------------------------------------------------------------------- compare two papers
@@ -1103,7 +1203,8 @@ def paper_delete(pid):
 
 
 def init_app(app, *, cfg, save_env, version, remember_mode, cache_dir, llm, busy_msg, provider,
-             llm_stream, char_budget, has_key, ai_last=None, youtube_search=None):
+             llm_stream, char_budget, has_key, ai_last=None, youtube_search=None, transcript=None,
+             transcript_blocks=None):
     """Called once by app.py. The host passes its helpers in (settings, the AI call with its
     provider fallback, busy messages), so this module never imports app.py (which may be running
     as __main__)."""
@@ -1111,7 +1212,7 @@ def init_app(app, *, cfg, save_env, version, remember_mode, cache_dir, llm, busy
                  store=papers.Store(cache_dir), cache_dir=Path(cache_dir),
                  llm=llm, busy_msg=busy_msg, provider=provider,
                  llm_stream=llm_stream, char_budget=char_budget, has_key=has_key, ai_last=ai_last,
-                 youtube_search=youtube_search)
+                 youtube_search=youtube_search, transcript=transcript, transcript_blocks=transcript_blocks)
     app.config.setdefault("MAX_CONTENT_LENGTH", papers.MAX_PDF_BYTES + 1024 * 1024)
     app.register_blueprint(bp)
     app.register_blueprint(api)

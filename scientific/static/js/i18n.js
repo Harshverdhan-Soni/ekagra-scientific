@@ -478,3 +478,26 @@ Object.assign(I18N.hi, {
   "vid.saved": "सहेजा गया {d}", "vid.judgedBy": "{n} ने {c} वीडियो में से चुना", "vid.noJudge": "शीर्षक मिलान के क्रम में (AI उपलब्ध नहीं था)",
   "vid.openSettings": "सेटिंग्स खोलें"
 });
+
+Object.assign(I18N.en, {
+  "vs.go": "Link this video to the paper's sections",
+  "vs.hint": "Reads the video's captions and finds where it covers each section (about 20–40 seconds).",
+  "vs.hintTopic": "This video explains the topic, not this paper, so only some sections may match.",
+  "vs.step.listen": "Reading the video's captions", "vs.step.sections": "Finding the paper's sections",
+  "vs.step.match": "Matching video times to sections", "vs.step.matchBy": "{n} is matching video times to sections",
+  "vs.title": "Paper sections in this video", "vs.count": "{a} found · {b} main sections",
+  "vs.page": "p. {n}", "vs.notIn": "not in this video", "vs.redo": "Match again", "vs.retry": "Try again",
+  "vs.generic": "The paper's headings could not be read, so general parts (method, results…) are used.",
+  "vs.by": "by {n} · {d}", "vs.from": "captions: {l}", "vs.cut": "a long video: only its first part was read"
+});
+Object.assign(I18N.hi, {
+  "vs.go": "इस वीडियो को पेपर के खंडों से जोड़ें",
+  "vs.hint": "वीडियो के कैप्शन पढ़कर पता करता है कि हर खंड कहाँ समझाया गया है (लगभग 20–40 सेकंड)।",
+  "vs.hintTopic": "यह वीडियो विषय समझाता है, यह पेपर नहीं, इसलिए कुछ ही खंड मिल सकते हैं।",
+  "vs.step.listen": "वीडियो के कैप्शन पढ़ना", "vs.step.sections": "पेपर के खंड ढूँढना",
+  "vs.step.match": "वीडियो के समय खंडों से मिलाना", "vs.step.matchBy": "{n} वीडियो के समय खंडों से मिला रहा है",
+  "vs.title": "इस वीडियो में पेपर के खंड", "vs.count": "{a} मिले · {b} मुख्य खंड",
+  "vs.page": "पृ. {n}", "vs.notIn": "इस वीडियो में नहीं", "vs.redo": "फिर से मिलाएँ", "vs.retry": "फिर कोशिश करें",
+  "vs.generic": "पेपर के शीर्षक पढ़े नहीं जा सके, इसलिए सामान्य भाग (विधि, परिणाम…) उपयोग किए गए।",
+  "vs.by": "{n} द्वारा · {d}", "vs.from": "कैप्शन: {l}", "vs.cut": "लंबा वीडियो: केवल पहला भाग पढ़ा गया"
+});

@@ -1040,6 +1040,7 @@
   }
   function stopVideo() {
     vp.token++;
+    if (typeof secTimer !== "undefined" && secTimer) { clearInterval(secTimer); secTimer = null; }
     try { vp.player && vp.player.destroy && vp.player.destroy(); } catch { /* ignore */ }
     vp.player = null;
     if (vp.ctrl) { vp.ctrl.abort(); vp.ctrl = null; }
@@ -1060,7 +1061,79 @@
         playerVars: { rel: 0, modestbranding: 1, start: Math.floor(start), autoplay: autoplay ? 1 : 0 } });
     }).catch(() => { if (my === vp.token) plain(); });
     $$(".vp-item", vp.host).forEach(el => el.classList.toggle("on", el.dataset.vid === id));
+    if (vp.spec && vp.spec.pid) secsFor(id); else { const sb = vp.host.querySelector(".vp-secs"); if (sb) sb.hidden = true; }
   };
+  // ---- 5b: the paper's sections on the video's timeline ----
+  const fmtT = (s) => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = String(s % 60).padStart(2, "0"); return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`; };
+  let secTimer = null;
+  function secsFor(id) {
+    const box = vp.host && vp.host.querySelector(".vp-secs"); if (!box) return;
+    clearInterval(secTimer); secTimer = null;
+    const v = vp.res && vp.res.videos.find(x => x.id === id); if (!v) { box.hidden = true; return; }
+    box.hidden = false;
+    vp.secs = vp.secs || {};
+    if (vp.secs[id]) { renderSecs(box, v, vp.secs[id]); return; }
+    if ((vp.res.matched || []).includes(id)) { matchSections(v, false); return; }
+    box.innerHTML = `<div class="vs-start"><button class="btn-ghost small" data-vsgo>⏱ ${esc(t("vs.go"))}</button>
+      <span class="hint small">${esc(t(v.kind === "topic" ? "vs.hintTopic" : "vs.hint"))}</span></div>`;
+    box.querySelector("[data-vsgo]").addEventListener("click", () => matchSections(v, false));
+  }
+  async function matchSections(v, fresh) {
+    const box = vp.host.querySelector(".vp-secs"), host = vp.host, pid = vp.spec.pid;
+    box.innerHTML = `<ol class="steps small">${["listen", "sections", "match"].map(x => `<li data-step="${x}">${esc(t("vs.step." + x))}</li>`).join("")}</ol><p class="hint small vs-note"></p>`;
+    const mark = (step, by) => { let seen = false; $$("li", box).forEach(li => { if (li.dataset.step === step) { li.className = "doing"; seen = true; if (by) li.textContent = t("vs.step.matchBy", { n: by }); } else if (!seen) li.className = "done"; }); };
+    let res = null;
+    try {
+      const resp = await fetch("/api/sci/videos/sections", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pid, video: v, ui: state.lang === "hi" ? "hi" : "en", fresh: !!fresh }) });
+      if (!resp.ok) { const d = await resp.json().catch(() => ({})); throw new Error(d.error || resp.status); }
+      await readEvents(resp, (ev) => {
+        if (ev.type === "step") mark(ev.step, ev.by);
+        else if (ev.type === "note") { const n = box.querySelector(".vs-note"); if (n) n.textContent = ev.text; }
+        else if (ev.type === "error") res = { error: ev.message };
+        else if (ev.type === "done") res = ev;
+      });
+    } catch (e) { res = { error: e.message && isNaN(e.message) ? e.message : t("add.serverFail") }; }
+    if (vp.host !== host || !vp.spec || vp.spec.pid !== pid) return;
+    if (!res || res.error) {
+      box.innerHTML = `<p class="warn">${esc((res && res.error) || t("add.stopped"))}</p><button class="btn-ghost small" data-vsgo>↻ ${esc(t("vs.retry"))}</button>`;
+      box.querySelector("[data-vsgo]").addEventListener("click", () => matchSections(v, true));
+      return;
+    }
+    vp.secs = vp.secs || {}; vp.secs[v.id] = res;
+    vp.res.matched = [...new Set([...(vp.res.matched || []), v.id])];
+    if (vp.cur === v.id) renderSecs(box, v, res);
+  }
+  function renderSecs(box, v, r) {
+    const rows = r.sections.map((x, i) => x.covered
+      ? `<button class="vs-row lv${x.level}" data-i="${i}"><span class="vs-t">${esc(fmtT(x.start))}</span>
+          <span class="vs-h">${esc(x.title)}${x.page ? ` <span class="vs-p">${esc(t("vs.page", { n: x.page }))}</span>` : ""}</span>
+          ${x.note ? `<span class="vs-n">${esc(x.note)}</span>` : ""}</button>`
+      : `<div class="vs-row lv${x.level} off"><span class="vs-t">—</span><span class="vs-h">${esc(x.title)}</span><span class="vs-n">${esc(t("vs.notIn"))}</span></div>`).join("");
+    box.innerHTML = `<div class="vs-head"><b>${esc(t("vs.title"))}</b> <span class="hint small">${esc(t("vs.count", { a: r.covered, b: r.sections.filter(x => x.level === 1).length }))}</span>
+        <button class="btn-link small" data-vsre>↻ ${esc(t("vs.redo"))}</button></div>
+      ${r.summary ? `<p class="hint small vs-sum">${esc(r.summary)}</p>` : ""}
+      ${r.generic ? `<p class="hint small">${esc(t("vs.generic"))}</p>` : ""}
+      <div class="vs-list">${rows}</div>
+      <p class="hint small vs-foot">${esc([t("vs.by", { n: r.by, d: fmtDate(r.created) }), r.transcript ? t("vs.from", { l: r.transcript }) : "", r.cut ? t("vs.cut") : ""].filter(Boolean).join(" · "))}</p>`;
+    box.querySelector("[data-vsre]").addEventListener("click", () => matchSections(v, true));
+    box.querySelector(".vs-list").addEventListener("click", (e) => {
+      const b = e.target.closest("button.vs-row"); if (!b) return;
+      const x = r.sections[+b.dataset.i];
+      sciPlayVideo(v.id, x.start, true);
+      if (x.page && window.sciShowPage) window.sciShowPage(x.page);
+    });
+    clearInterval(secTimer);
+    secTimer = setInterval(() => {      // highlight the section being played
+      if (!box.isConnected) { clearInterval(secTimer); return; }
+      let now = null; try { now = vp.player && vp.cur === v.id && vp.player.getCurrentTime ? vp.player.getCurrentTime() : null; } catch { /* not ready */ }
+      if (now === null) return;
+      const cov = r.sections.map((x, i) => ({ ...x, i })).filter(x => x.covered).sort((a, b) => a.start - b.start);
+      let cur = null;
+      cov.forEach((x, k) => { const end = x.end || (cov[k + 1] ? cov[k + 1].start : Infinity); if (now >= x.start && now < end) cur = x.i; });
+      $$("button.vs-row", box).forEach(b => b.classList.toggle("now", +b.dataset.i === cur));
+    }, 1000);
+  }
   function vpShell(host) {
     host.innerHTML = `<div class="vp">
       <div class="vp-bar"><label class="field inline"><span>${esc(t("vid.lang"))}</span>
@@ -1068,6 +1141,7 @@
         <button class="btn-ghost small vp-again" hidden>↻ ${esc(t("vid.again"))}</button></div>
       <div class="vp-status"></div>
       <div class="vp-player" hidden></div>
+      <div class="vp-secs" hidden></div>
       <div class="vp-list"></div>
       <p class="hint small vp-foot" hidden></p></div>`;
     host.querySelector(".vp-lang").value = vp.lang || (state.lang === "hi" ? "hi" : "en");
@@ -1081,7 +1155,7 @@
   // spec: { pid } for a paper of the user's, or { item } for a search result
   function openVideos(host, spec) {
     stopVideo();
-    vp.host = host; vp.spec = spec; vp.res = null; vp.cur = "";
+    vp.host = host; vp.spec = spec; vp.res = null; vp.cur = ""; vp.secs = {};
     vpShell(host);
     findVideos(false);
   }

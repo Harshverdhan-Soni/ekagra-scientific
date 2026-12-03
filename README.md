@@ -145,6 +145,11 @@ then the AI checks every video against the paper's abstract and labels it honest
 is not older than the paper. Choose English, Hindi or any language. Picks are saved in `cache/sci/videos/` for
 60 days and shared between search and the library. Uses the YouTube key from Settings (same key as ekagra).
 
+**Video ⇄ paper sections.** In a paper's Video tab, press **Link this video to the paper's sections**. The app
+reads the video's captions (or, with no captions, listens to the audio with Groq Whisper), finds the paper's own
+headings, and the AI says where the video covers each one. Click a section to play the video from there and turn
+the PDF to its page; the section being played is highlighted. Saved per paper and video in `cache/sci/videos/sections/`.
+
 **Saved comparisons (Library).** Every comparison table and two-paper comparison map is kept on this computer
 (`cache/sci/tables/`, `cache/sci/compare/`) with no expiry, and listed in **Library → Saved comparisons**. Filter by
 title or focus, open one any time (no internet needed), or delete it. Comparing the same papers with the same focus
