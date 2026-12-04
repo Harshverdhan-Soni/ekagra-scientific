@@ -291,12 +291,11 @@
     if (p.source === "upload") row("about.file", esc(p.filename));
     if (!$("#aboutBody") || $("#aboutPane").dataset.pid !== p.id) {
       $("#aboutPane").dataset.pid = p.id;
-      $("#aboutPane").innerHTML = `<div id="myLib" class="mylib"></div><div id="aboutBody"></div>`;
+      $("#aboutPane").innerHTML = `<div class="ab-grid"><div id="myLib" class="mylib"></div><div id="aboutBody"></div><div id="aboutDetails"></div></div>`;
       renderMyLib();
     }
-    $("#aboutBody").innerHTML = `<div class="about">
-      <h4>${esc(t("paper.abstract"))}</h4>${abstractHTML(p)}
-      <h4>${esc(t("about.details"))}</h4><dl>${rows.join("")}</dl></div>`;
+    $("#aboutBody").innerHTML = `<div class="about"><h4>${esc(t("paper.abstract"))}</h4>${abstractHTML(p)}</div>`;
+    $("#aboutDetails").innerHTML = `<div class="about"><h4>${esc(t("about.details"))}</h4><dl>${rows.join("")}</dl></div>`;
     const sw = $("#absSwitch");
     if (sw) sw.addEventListener("click", () => { state.absOriginal = !state.absOriginal; renderAbout(); });
     ensureAbstract(p);

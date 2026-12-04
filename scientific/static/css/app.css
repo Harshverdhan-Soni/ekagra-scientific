@@ -755,3 +755,32 @@ pre.bib{white-space:pre-wrap;font:12.5px/1.5 ui-monospace,Consolas,monospace;bac
 .ovl-acts{display:flex;gap:8px}
 .ovl .btn-primary{background:#138a07;border-color:#138a07}
 .ctbl a.pt[data-open]:hover,.ctbl a.pt[href^="http"]:hover{color:var(--research);text-decoration:underline}
+
+/* ---------- use the width: panes adapt to the space they get (PDF hidden or a wide side panel) ---------- */
+.sp-pane{container-type:inline-size}
+.reader.nopdf .sp-pane{max-width:1320px}
+.reader.nopdf #notesPane,.reader.nopdf #askPane{max-width:1100px}
+/* About: abstract on the left; my library and details on the right */
+.ab-grid{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"lib" "main" "det";gap:4px 28px;align-items:start}
+.ab-grid #myLib{grid-area:lib}.ab-grid #aboutBody{grid-area:main}.ab-grid #aboutDetails{grid-area:det}
+@container (min-width: 880px){
+  .ab-grid{grid-template-columns:minmax(0,1fr) minmax(320px,400px);grid-template-areas:"main lib" "main det"}
+  .ab-grid #aboutBody .abs{font-size:15.5px;line-height:1.75}
+  .ab-grid .about dl{grid-template-columns:1fr;gap:2px}
+  .ab-grid .about dt{margin-top:8px;font-size:12.5px}
+  .ab-grid .mylib{margin-bottom:6px}
+}
+/* Video: player and its sections on the left, the list of videos on the right */
+@container (min-width: 880px){
+  .vp{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,360px);column-gap:20px;row-gap:12px;align-items:start}
+  .vp-bar,.vp-status,.vp-foot{grid-column:1 / -1}
+  .vp-player{grid-column:1;grid-row:3}
+  .vp-secs{grid-column:1;grid-row:4}
+  .vp-list{grid-column:2;grid-row:3 / span 2;max-height:calc(100vh - 230px);overflow:auto;padding-right:2px}
+  #videoPane .vp-list .vp-item{grid-template-columns:120px 1fr}
+  #videoPane .vp-list .vp-item img{width:120px}
+  .vp-secs .vs-list{max-height:none}
+}
+@container (min-width: 1200px){
+  .vp{grid-template-columns:minmax(0,1fr) 380px}
+}
