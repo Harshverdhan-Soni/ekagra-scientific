@@ -507,7 +507,7 @@
   .ek-topbar #bookChip.in{position:relative;background:color-mix(in srgb,var(--bc) 14%,var(--card));
     border:1px solid color-mix(in srgb,var(--bc) 55%,transparent);color:var(--ink);font-weight:600;padding-left:12px}
   #bookChip .bc-dot{width:9px;height:9px;border-radius:50%;background:var(--bc);flex:none}
-  #bookChip .bc-lbl{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  #bookChip .bc-lbl{white-space:nowrap;flex:none;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -1222,8 +1222,13 @@ const bookOf = id => books.find(b => b.id === id);
 const inBook = (h, id) => id === "" ? !(h.books || []).length : (h.books || []).includes(id);
 const bookParam = () => lib.book || "";
 async function loadBooks(){ try { books = await (await fetch("/api/books")).json(); } catch { books = []; } if (lib.book && !bookOf(lib.book)) lib.book = null; }
+let shownBook;   // the book the search bar was last set up for
 function updateBookChip(){
   const b = lib.book ? bookOf(lib.book) : null, chip = $("#bookChip");
+  // Entering, leaving or switching a book (a new one included) empties the search bar, so text typed
+  // for one book is never searched into another by mistake.
+  if (shownBook !== undefined && shownBook !== lib.book && !run) { $("#q").value = ""; }
+  shownBook = lib.book;
   chip.innerHTML = b
     ? `<span class="bc-dot"></span><small class="bc-lbl">${esc(t("In book"))}</small><span>${esc(b.title)}</span>`
     : BOOK_SVG + `<span>${lib.book === "" ? t("Unsorted") : t("Books")}</span>`;
