@@ -450,15 +450,45 @@
   .appswitch .sc.hi{font-family:"sciHI","Nirmala UI",serif;font-size:16px}
   :root[data-theme="dark"] .appswitch .sc{color:#7FB0F5}
   @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .appswitch .sc{color:#7FB0F5}}
+
+  /* ---- top bar: the same layout as ekagra. Scientific (full width, white, tabs beside the wordmark) ---- */
+  .ek-topbar{position:sticky;top:0;z-index:9;display:flex;align-items:center;gap:24px;padding:10px 28px;
+    background:var(--card);border-bottom:1px solid var(--line)}
+  .ek-topbar .brand{gap:10px;cursor:pointer}
+  .ek-topbar .brand .logo{width:36px;height:36px;border-radius:8px}
+  .ek-topbar .brand .bt{height:32px}
+  .ek-topbar .brand .wm,.ek-topbar .brand .wm.hi{font-size:25px;height:32px;line-height:32px}
+  .ek-topbar .brand .wm.hi{font-size:26px}
+  .ek-topbar .brand .tg{display:none}
+  .ek-tabs{display:flex;gap:4px;align-items:center}
+  .ek-tab,.ek-topbar .hbtn.ek-tab{border:0;background:none;padding:8px 14px;border-radius:8px;cursor:pointer;color:var(--muted);
+    font-weight:500;font-size:15px;line-height:20px;display:inline-flex;align-items:center;gap:7px;max-width:260px}
+  .ek-tab:hover,.ek-topbar .hbtn.ek-tab:hover{color:var(--ink);background:var(--bg);border-color:transparent}
+  .ek-tab.active,.ek-topbar .hbtn.ek-tab.on,#bookChip.in{color:var(--ink);background:var(--accent-soft);border-color:transparent}
+  .ek-tools{margin-left:auto;gap:8px}
+  .ek-topbar #uiLangBtn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 12px;color:var(--ink);font-weight:500;min-width:72px;height:auto}
+  .ek-topbar #themeBtn,.ek-topbar .gear{border:1px solid transparent;background:none;border-radius:8px;width:36px;height:34px;padding:0;
+    display:inline-flex;align-items:center;justify-content:center;color:var(--ink);font-size:18px}
+  .ek-topbar #themeBtn:hover,.ek-topbar .gear:hover{background:var(--bg);border-color:var(--line)}
+  header{padding-top:24px}
+  #recentPanel{position:fixed;top:62px;right:28px}
+  @media (max-width:860px){.ek-topbar{gap:12px;padding:8px 14px;flex-wrap:wrap}.ek-tools{margin-left:0}}
 </style>
 </head>
 <body>
-<header>
-  <h1><div class="home brand" id="homeLink" title="Home"><img class="logo" src="/static/icon-192.png" alt=""><span class="bt"><span class="wm" id="wordmark">ekagra<span>.</span></span><small class="tg" data-i18n>Focused learning, from curiosity to mastery.</small></span></div>
-    <div class="hbtns"><nav class="appswitch" aria-label="Switch app"><a href="/ekagra" class="on" aria-current="page" title="ekagra: learn from videos"><span class="ek en">ekagra<b>.</b></span><span class="ek hi">एकाग्र<b>.</b></span></a><a href="/scientific/" title="ekagra. Scientific: read research papers"><span class="sc en">Scientific</span><span class="sc hi">वैज्ञानिक</span></a></nav><button class="hbtn" id="bookChip" type="button"></button><button class="hbtn" id="recentBtn" title="Previously searched" data-i18n-title="Previously searched">🕘 <span data-i18n>Recent</span></button>
+<div class="ek-topbar" role="banner">
+  <div class="home brand" id="homeLink" title="Home"><img class="logo" src="/static/icon-192.png" alt=""><span class="bt"><span class="wm" id="wordmark">ekagra<span>.</span></span><small class="tg" data-i18n>Focused learning, from curiosity to mastery.</small></span></div>
+  <nav class="ek-tabs" aria-label="Main">
+    <button class="ek-tab active" id="homeTab" type="button" data-i18n>Home</button>
+    <button class="hbtn ek-tab" id="bookChip" type="button"></button>
+    <button class="hbtn ek-tab" id="recentBtn" title="Previously searched" data-i18n-title="Previously searched">🕘 <span data-i18n>Recent</span></button>
+  </nav>
+  <div class="hbtns ek-tools"><nav class="appswitch" aria-label="Switch app"><a href="/ekagra" class="on" aria-current="page" title="ekagra: learn from videos"><span class="ek en">ekagra<b>.</b></span><span class="ek hi">एकाग्र<b>.</b></span></a><a href="/scientific/" title="ekagra. Scientific: read research papers"><span class="sc en">Scientific</span><span class="sc hi">वैज्ञानिक</span></a></nav>
     <button class="hbtn" id="uiLangBtn" type="button"></button>
     <button class="hbtn" id="themeBtn" type="button" aria-label="Theme"></button>
-    <button class="gear" id="gear" title="Settings" data-i18n-title="Settings">⚙</button></div></h1>
+    <button class="gear" id="gear" title="Settings" data-i18n-title="Settings">⚙</button></div>
+</div>
+<header>
   <div id="recentPanel" class="hidden">
     <input id="rfilter" type="text" placeholder="Filter your saved notes…" data-i18n-ph="Filter your saved notes…" autocomplete="off">
     <div id="rlist"></div>
@@ -1354,7 +1384,9 @@ function renderRecentList(){
       <button class="del" data-del="${h.key}" title="${t("Remove from history")}">×</button></div>`).join("")
     : `<div style="padding:14px;color:var(--muted);font-size:13px">${history.length ? t("No match.") : t("Nothing yet. Your searches will appear here.")}</div>`;
 }
-function openRecent(){ $("#recentPanel").classList.remove("hidden"); $("#recentBtn").classList.add("on"); renderRecentList(); $("#rfilter").focus(); }
+function openRecent(){ const r = $("#recentBtn").getBoundingClientRect(), pnl = $("#recentPanel");
+  pnl.style.left = Math.max(12, Math.min(r.left, innerWidth - pnl.offsetWidth - 12, innerWidth - 472)) + "px"; pnl.style.right = "auto";
+  $("#recentPanel").classList.remove("hidden"); $("#recentBtn").classList.add("on"); renderRecentList(); $("#rfilter").focus(); }
 function closeRecent(){ $("#recentPanel").classList.add("hidden"); $("#recentBtn").classList.remove("on"); }
 $("#recentBtn").onclick = e => { e.stopPropagation(); $("#recentPanel").classList.contains("hidden") ? openRecent() : closeRecent(); };
 $("#rfilter").oninput = renderRecentList;
@@ -1399,6 +1431,9 @@ function goHome(){
   setStatus(""); loadHistory();
 }
 $("#homeLink").onclick = goHome;
+$("#homeTab").onclick = goHome;
+// the Home tab is highlighted while the home screen (not a lesson) is showing
+new MutationObserver(() => $("#homeTab").classList.toggle("active", $("#main").classList.contains("hidden"))).observe($("#main"), {attributes: true, attributeFilter: ["class"]});
 loadBooks().then(loadHistory);
 
 // ---- learning roadmap (inspired by roadmap.sh) ----------------------------------------
