@@ -805,3 +805,4 @@ pre.bib{white-space:pre-wrap;font:12.5px/1.5 ui-monospace,Consolas,monospace;bac
 .srch-recent summary b::after{content:" ▾";color:var(--muted);font-weight:400}
 .srch-recent details:not([open]) summary{margin-bottom:0}
 .srch-recent details:not([open]) summary b::after{content:" ▸"}
+.vp-item.near{opacity:.85;border-style:dashed}.vp-near-h{margin:6px 0 0}

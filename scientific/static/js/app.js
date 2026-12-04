@@ -1300,7 +1300,18 @@
       return;
     }
     vp.res = res; st.innerHTML = "";
-    if (!res.videos.length) { list.innerHTML = `<p class="hint">${esc(t("vid.none"))}</p>`; return; }
+    if (!res.videos.length) {
+      const near = res.near || [];
+      list.innerHTML = `<p class="hint">${esc(t(res.checked ? "vid.noneN" : "vid.none", { n: res.checked || 0, by: res.by || "AI" }))}</p>`
+        + (near.length ? `<p class="hint small vp-near-h">${esc(t("vid.nearH"))}</p>` + near.map(v => `
+          <div class="vp-item near" data-vid="${esc(v.id)}" tabindex="0" role="button">
+            <img src="${esc(v.thumb)}" alt="" loading="lazy">
+            <div class="vp-meta"><span class="vk">${esc(t("vid.notChecked"))}</span><b>${esc(v.title)}</b>
+              <span class="hint small">${esc([v.channel, v.duration, v.views ? t("vid.views", { n: fmtN(v.views) }) : ""].filter(Boolean).join(" · "))}</span>
+              <a class="small" href="https://www.youtube.com/watch?v=${esc(v.id)}" target="_blank" rel="noopener">${esc(t("vid.onYT"))} ↗</a></div></div>`).join("") : "");
+      if (near.length) { vp.res = { ...res, videos: near }; host.querySelector(".vp-player").hidden = false; }
+      return;
+    }
     const onPaper = res.videos.some(v => v.kind !== "topic");
     list.innerHTML = (onPaper ? "" : `<p class="hint small vp-note">${esc(t("vid.onlyTopic"))}</p>`) + res.videos.map(v => `
       <div class="vp-item" data-vid="${esc(v.id)}" tabindex="0" role="button">

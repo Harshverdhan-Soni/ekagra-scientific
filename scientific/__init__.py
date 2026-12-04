@@ -1114,14 +1114,23 @@ def video_events(paper: dict, lang: str, ui: str, fresh: bool):
         return
     yield _ev("step", step="judge", n=len(cands))
     by = _name(_host["provider"]())
-    try:
-        out = _host["llm"](videos.system_prompt(lang, ui), videos.build_prompt(paper, cands), 1500, fast=True, json_mode=True)
+    out = ""
+    try:      # the main model: small "fast" models too often answer with nothing usable here
+        out = _host["llm"](videos.system_prompt(lang, ui), videos.build_prompt(paper, cands), 1500, json_mode=True)
         picks = videos.parse_picks(out, len(cands))
     except Exception as e:  # noqa: BLE001  (judging is a bonus: fall back to title match)
         _host_log(f"video judging failed: {e}")
         picks, by = videos.fallback_picks(paper, cands, lang), ""
-    res = {"videos": videos.finish(paper, cands, picks), "queries": used, "lang": lang, "by": by,
-           "created": qa.now(), "checked": len(cands)}
+    vids = videos.finish(paper, cands, picks)
+    res = {"videos": vids, "queries": used, "lang": lang, "by": by, "created": qa.now(), "checked": len(cands)}
+    if not vids:
+        # the AI judged none helpful: say so, show the closest titles apart, keep its answer for checking,
+        # and do not keep this empty result (a later "Find again" or visit asks again)
+        res["near"] = videos.near_misses(paper, cands, set())
+        finish_, model = _ai_last()
+        _save_debug("videos", out or "", finish_, model)
+        yield _ev("done", **res)
+        return
     search.store_cache(_videos_folder(), ck, res)
     yield _ev("done", **res)
 

@@ -104,10 +104,13 @@ def parse_picks(text: str, n: int) -> list[dict]:
         raise ValueError("no JSON")
     data = json.loads(m.group(0))
     out, seen = [], set()
-    for p in data.get("picks") or []:
+    picks = data.get("picks") or data.get("videos") or data.get("selected") or []
+    for p in picks if isinstance(picks, list) else []:
+        if isinstance(p, (int, str)):                    # some models answer with bare numbers
+            p = {"i": p}
         if not isinstance(p, dict):
             continue
-        i = p.get("i")
+        i = next((p[k] for k in ("i", "index", "idx", "id", "n", "number", "video") if k in p), None)
         if isinstance(i, str) and i.isdigit():
             i = int(i)
         if not isinstance(i, int) or not 0 <= i < n or i in seen:
@@ -364,3 +367,22 @@ def parse_matches(text: str, heads: list[dict], blocks: list[str], seconds: int)
         out.append({"title": hd["title"], "page": hd.get("page"), "level": hd["level"], "covered": f is not None,
                     **(f or {"start": None, "end": None, "note": ""})})
     return out, " ".join(str(data.get("summary") or "").split())[:300]
+
+
+def near_misses(paper: dict, cands: list[dict], exclude: set, k: int = 3) -> list[dict]:
+    """When the AI finds nothing helpful: the closest titles, shown apart and clearly not recommended."""
+    scored = []
+    for v in cands:
+        if v["id"] in exclude:
+            continue
+        ov = overlap(paper.get("title", ""), v["title"] + " " + v.get("description", ""))
+        if ov >= 0.25:
+            scored.append((ov, v.get("views", 0), v))
+    scored.sort(key=lambda x: (-x[0], -x[1]))
+    out = []
+    for _, _, v in scored[:k]:
+        v = dict(v)
+        v.pop("yt_rank", None)
+        v["kind"], v["why"] = "topic", ""
+        out.append(v)
+    return out

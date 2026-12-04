@@ -749,3 +749,12 @@ Object.assign(I18N.hi, {
   "ss.notePh": "नोट जोड़ें (यह खोज क्यों ज़रूरी है)…", "ss.open": "परिणाम खोलें", "ss.rerun": "फिर से चलाएँ", "ss.edit": "बदलकर खोजें",
   "ss.confirmDel": "यह सहेजी गई खोज हटाएँ? लाइब्रेरी में जोड़े गए पेपर बने रहेंगे।", "ss.gone": "यह खोज अब सहेजी नहीं है।"
 });
+
+Object.assign(I18N.en, {
+  "vid.noneN": "{by} checked {n} YouTube videos and none was about this paper or clearly explained its topic. Try another language, or Find again later.",
+  "vid.nearH": "Closest titles (not confirmed as helpful):", "vid.notChecked": "not confirmed"
+});
+Object.assign(I18N.hi, {
+  "vid.noneN": "{by} ने {n} YouTube वीडियो जाँचे; कोई भी इस पेपर पर नहीं था या इसके विषय को स्पष्ट रूप से नहीं समझाता था। दूसरी भाषा आज़माएँ या बाद में फिर खोजें।",
+  "vid.nearH": "सबसे मिलते-जुलते शीर्षक (उपयोगी होने की पुष्टि नहीं):", "vid.notChecked": "पुष्टि नहीं"
+});
