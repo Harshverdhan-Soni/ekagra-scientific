@@ -176,6 +176,7 @@
           </div>
         </form>
       </div>
+      <div id="srchRecent" class="srch-recent" hidden></div>
       <div id="srchStatus"></div>
       <div id="srchResults"></div>
     </div>
@@ -276,6 +277,7 @@
       <div class="section-head"><h2 data-i18n="nav.library">Library</h2>
         <div class="lib-tabs" role="tablist">
           <button class="on" data-lt="papers" role="tab" data-i18n="lib.tabPapers">Papers &amp; projects</button>
+          <button data-lt="searches" role="tab"><span data-i18n="ss.tab">Saved searches</span> <span class="pill" id="ssCount"></span></button>
           <button data-lt="comps" role="tab"><span data-i18n="hist.title">Saved comparisons</span> <span class="pill" id="histCount"></span></button>
         </div></div>
 
@@ -302,6 +304,16 @@
           <div id="libRows"></div>
           <div class="empty" id="libEmpty" hidden></div>
         </div>
+      </div>
+
+      <div id="libSearches" hidden>
+        <p class="hint small" data-i18n="ss.note">Searches you save are kept on this computer with their results. Open one any time (even offline), run it again for new papers, or change it and search again.</p>
+        <div class="hist-tools" id="ssTools" hidden>
+          <input id="ssQ" type="search" data-i18n-ph="ss.filterPh" placeholder="Filter by problem, topic or paper title">
+          <select id="ssKind"><option value="all" data-i18n="hist.all">All</option><option value="problem" data-i18n="ss.problems">Problems</option><option value="topic" data-i18n="ss.topics">Topics</option></select>
+        </div>
+        <div class="hist-list" id="ssList"></div>
+        <div class="empty" id="ssEmpty" hidden><p data-i18n="ss.empty">No saved searches yet. Run a search, then press ☆ Save search above its results.</p></div>
       </div>
 
       <div id="libComps" hidden>

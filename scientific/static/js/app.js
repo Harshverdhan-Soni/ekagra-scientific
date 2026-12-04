@@ -146,6 +146,7 @@
     $$(".tab").forEach(b => b.classList.toggle("active", b.dataset.view === tab));
     $$("section.view").forEach(s => { s.hidden = s.dataset.view !== name; });
     if (name === "search" && typeof sr !== "undefined" && sr.result && !sr.busy) renderResults();   // shows papers added since
+    if (name === "search" && typeof loadRecent === "function") loadRecent();
     if (name === "library" && typeof loadHistory === "function") { loadHistory(); renderLibrary(); }
     if (typeof refreshCompareUI === "function" && state.cmp) refreshCompareUI();
     if (name !== "paper") {
@@ -864,17 +865,19 @@
     return body;
   }
   const SRCH_STEPS = { topic: ["search"], problem: ["plan", "search", "judge"] };
-  async function runSearch() {
+  async function runSearch(fresh) {
     if (sr.busy) return;
     const body = searchRequest();
     if (body.error) { toast(body.error); return; }
+    if (fresh === true) body.fresh = true;
+    sr.lastReq = { ...body }; delete sr.lastReq.fresh;
     sr.busy = true; sr.err = ""; sr.ctrl = new AbortController();
     $("#srchGo").disabled = true;
     const st = $("#srchStatus");
     st.innerHTML = `<div class="srch-work"><ol class="steps" id="srchSteps">${SRCH_STEPS[body.mode].map(x => `<li data-step="${x}">${esc(t("srch.step." + x, { n: sr.ai }))}</li>`).join("")}</ol>
       <p class="hint small" id="srchPlan"></p><button class="btn-ghost small" id="srchStop">${esc(t("set.cancel"))}</button></div>`;
     $("#srchStop").addEventListener("click", () => sr.ctrl && sr.ctrl.abort());
-    $("#srchResults").innerHTML = "";
+    $("#srchResults").innerHTML = ""; renderRecent();
     const mark = (step) => { let seen = false; $$("#srchSteps li").forEach(li => { if (li.dataset.step === step) { li.className = "doing"; seen = true; } else if (!seen) li.className = "done"; }); };
     let result = null;
     try {
@@ -889,7 +892,7 @@
     } catch (e) { result = { error: e.name === "AbortError" ? t("rm.cancelled") : (e.message && isNaN(e.message) ? e.message : t("add.serverFail")) }; }
     sr.busy = false; sr.ctrl = null; $("#srchGo").disabled = false;
     st.innerHTML = "";
-    if (result && result.data) { sr.result = result.data; renderResults(); enrichS2(sr.result); }
+    if (result && result.data) { sr.result = result.data; sr.result.req = sr.lastReq; renderResults(); enrichS2(sr.result); loadRecent(); }
     else { sr.result = null; st.innerHTML = `<p class="warn srch-err">${esc((result && result.error) || t("add.stopped"))}</p>`; }
   }
   const fmtN = (n) => (n ?? 0).toLocaleString(state.lang === "hi" ? "hi-IN" : "en-IN");
@@ -946,13 +949,23 @@
       : `<div class="srch-head"><p class="hint small">${esc(t("srch.topicHead", { q: r.query }))}</p></div>`;
     const col = (name, list, sub) => `<section class="srch-col"><h3>${name}<small>${esc(sub)}</small></h3>
         ${list.length ? list.map((x, i) => resultCard(x, name === "L" ? "latest" : "impact", i)).join("") : `<p class="hint">${esc(t("srch.noneHere"))}</p>`}</section>`;
-    el.innerHTML = `${head}${notes}<div class="srch-cols">
+    const saveBtn = r.id ? `<div class="srch-save"><button class="btn-ghost small${r.saved ? " on" : ""}" id="srSave">${r.saved ? "★ " + esc(t("ss.saved")) : "☆ " + esc(t("ss.save"))}</button>${r.savedFrom ? `<span class="hint small">${esc(t("ss.from", { d: fmtDate(r.savedFrom) }))}</span>` : ""}</div>` : "";
+    el.innerHTML = `${saveBtn}${head}${notes}<div class="srch-cols">
         ${col("L", r.latest, t("srch.latestSub", { d: fmtDate(r.since) })).replace("<h3>L", `<h3>🕒 ${esc(t("srch.latest"))}`)}
         ${col("I", r.impact, t("srch.impactSub")).replace("<h3>I", `<h3>★ ${esc(t("srch.impact"))}`)}
       </div>
       <p class="hint small srch-foot">${esc(t("srch.sources"))} <a href="https://www.semanticscholar.org/?utm_source=api" target="_blank" rel="noopener">${esc(t("s2.credit"))}</a>${sr.hasKey ? "" : " " + esc(t("srch.noKey"))}${r.cached ? " · " + esc(t("srch.cached")) : ""}${r.s2note ? " · " + esc(r.s2note) : ""}</p>`;
   }
-  $("#srchResults").addEventListener("click", (e) => {
+  $("#srchResults").addEventListener("click", async (e) => {
+    if (e.target.closest("#srSave")) {
+      const r = sr.result; if (!r || !r.id) return;
+      try {
+        if (r.saved) { await libCall(`/api/sci/searches/${r.id}`, undefined, "DELETE"); r.saved = false; toast(t("ss.removed")); }
+        else { await libCall(`/api/sci/searches/${r.id}`, { req: r.req || sr.lastReq }); r.saved = true; toast(t("ss.savedToast"), 5000); }
+        renderResults(); loadRecent();
+      } catch (er) { toast(er.message); }
+      return;
+    }
     const add = e.target.closest("[data-add]");
     if (add) {
       const [list, i] = add.dataset.add.split(":"), x = sr.result[list][+i];
@@ -1422,6 +1435,8 @@
   $$(".lib-tabs [data-lt]").forEach(b => b.addEventListener("click", () => {
     $$(".lib-tabs [data-lt]").forEach(x => x.classList.toggle("on", x === b));
     $("#libPapers").hidden = b.dataset.lt !== "papers"; $("#libComps").hidden = b.dataset.lt !== "comps";
+    $("#libSearches").hidden = b.dataset.lt !== "searches";
+    if (b.dataset.lt === "searches") loadSearches();
   }));
   function libVisible() {
     const q = lf.q.toLowerCase();
@@ -1800,6 +1815,95 @@
     $("#bkPrev").addEventListener("click", () => { $("#bkFrameBox").hidden = false; $("#bkFrame").src = `/api/sci/library/projects/${pt.prid}/book?${q()}`; $("#bkFrameBox").scrollIntoView({ behavior: "smooth" }); });
     window.sciBookFallback = () => { toast(t("tbl.pdfPrint"), 6000); dlFrame().src = `/api/sci/library/projects/${pt.prid}/book?${q()}&auto=1`; };
   }
+
+  // ---------- Recent and saved searches ----------
+  const ss = { saved: [], recent: [], q: "", kind: "all" };
+  const domLabel = (id) => ((sr.domains || []).find(d => d.id === id) || {}).label || id;
+  function reqChips(req) {
+    if (req.mode === "topic") return `<span class="chip sm">${esc(t("ss.topic"))}</span>`;
+    const scope = req.scope === "any" ? (req.other ? req.other : t("srch.anyDomain")) : (req.domains || []).map(domLabel).join(" + ");
+    return `<span class="chip sm">${esc(t("ss.problem"))}</span><span class="chip sm pj">${esc(scope)}</span>`;
+  }
+  const periodLabel = (m) => t({ 6: "srch.m6", 12: "srch.m12", 24: "srch.m24", 60: "srch.m60" }[m] || "srch.m24");
+  async function loadRecent() {
+    try { const d = await api("/api/sci/searches"); ss.saved = d.saved || []; ss.recent = d.recent || []; } catch { return; }
+    renderRecent(); $("#ssCount").textContent = ss.saved.length || "";
+  }
+  async function loadSearches() { await loadRecent(); renderSaved(); }
+  function renderRecent() {
+    const box = $("#srchRecent"), list = ss.recent.slice(0, 6);
+    box.hidden = !list.length || sr.busy;
+    box.innerHTML = list.length ? `<details ${sr.result ? "" : "open"}><summary class="sr-h"><b>🕒 ${esc(t("ss.recent"))}</b>${ss.saved.length ? `<button class="btn-link small" id="ssAll">★ ${esc(t("ss.allSaved", { n: ss.saved.length }))}</button>` : ""}</summary>
+      ${list.map((r, i) => `<button class="sr-item" data-ri="${i}"><span class="sr-q">${r.saved ? "★ " : ""}${esc(r.req.q)}</span>
+        <span class="sr-m">${esc([r.req.mode === "topic" ? t("ss.topic") : t("ss.problem"), fmtDate(r.at), r.n ? t("ss.nPapers", { n: r.n }) : ""].filter(Boolean).join(" · "))}</span></button>`).join("")}</details>` : "";
+    $$("#srchRecent [data-ri]").forEach(b => b.addEventListener("click", () => {
+      const r = ss.recent[+b.dataset.ri];
+      if (r.saved) openSavedSearch(r.id); else { fillSearch(r.req); runSearch(); }
+    }));
+    const all = $("#ssAll"); if (all) all.addEventListener("click", (e) => { e.preventDefault(); showView("library"); $('.lib-tabs [data-lt="searches"]').click(); });
+  }
+  function fillSearch(req) {
+    showView("search");
+    setSearchMode(req.mode);
+    $("#srchMonths").value = String(req.months || 24);
+    if (req.mode === "topic") { $("#srchQ").value = req.q; return; }
+    $("#srchP").value = req.q;
+    const one = req.scope === "one" || (req.scope === "any" && req.other);
+    $(`input[name="scope"][value="${one ? "one" : "multi"}"]`).checked = true;
+    $('input[name="scope"]:checked').dispatchEvent(new Event("change"));
+    if (one) {
+      $("#domOne").value = req.other ? "other" : (req.domains || [])[0] || "";
+      $("#domOther").hidden = !req.other; $("#domOther").value = req.other || "";
+    } else {
+      sr.any = req.scope === "any"; sr.picked = new Set(req.domains || []); renderDomChips();
+    }
+  }
+  async function openSavedSearch(id) {
+    let d;
+    try { d = await api(`/api/sci/searches/${id}`); } catch { toast(t("ss.gone")); loadRecent(); return; }
+    fillSearch(d.req);
+    sr.lastReq = d.req;
+    sr.result = { ...d.result, id: d.id, saved: true, req: d.req, savedFrom: d.updated || d.saved };
+    $("#srchStatus").innerHTML = ""; renderResults(); enrichS2(sr.result); renderRecent();
+    $("#srchResults").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  function renderSaved() {
+    const q = ss.q.toLowerCase();
+    const list = ss.saved.filter(x => (ss.kind === "all" || x.req.mode === ss.kind) &&
+      (!q || [x.req.q, x.restated, x.note, ...(x.top || [])].join(" ").toLowerCase().includes(q)));
+    $("#ssTools").hidden = !ss.saved.length; $("#ssEmpty").hidden = ss.saved.length > 0;
+    $("#ssList").innerHTML = list.length ? list.map(x => `<article class="hcard ss-card" data-sid="${esc(x.id)}">
+        <div class="chips">${reqChips(x.req)}<span class="chip sm">🕒 ${esc(periodLabel(x.req.months))}</span></div>
+        <h4 class="ss-q">${esc(x.req.q)}</h4>
+        ${x.restated && x.restated !== x.req.q ? `<p class="hc-focus">${esc(t("srch.readAs"))} ${esc(x.restated)}</p>` : ""}
+        ${x.top.length ? `<ul class="ss-top">${x.top.map(tt => `<li>${esc(tt)}</li>`).join("")}</ul>` : ""}
+        <p class="hint small">${esc([t("ss.savedOn", { d: fmtDate(x.saved) }), x.updated && x.updated !== x.saved ? t("ss.updatedOn", { d: fmtDate(x.updated) }) : "",
+          x.judged ? t("ss.judged", { a: x.relevant, b: x.judged }) : t("ss.nPapers", { n: x.n })].filter(Boolean).join(" · "))}</p>
+        <textarea class="ss-note" rows="1" placeholder="${esc(t("ss.notePh"))}">${esc(x.note || "")}</textarea>
+        <div class="hc-acts"><button class="btn-primary small" data-ss="open">${esc(t("ss.open"))}</button>
+          <button class="btn-ghost small" data-ss="rerun">↻ ${esc(t("ss.rerun"))}</button><button class="btn-ghost small" data-ss="edit">✎ ${esc(t("ss.edit"))}</button>
+          <button class="btn-link small danger" data-ss="del">${esc(t("hist.delete"))}</button></div>
+      </article>`).join("") : (ss.saved.length ? `<p class="hint">${esc(t("hist.none"))}</p>` : "");
+  }
+  $("#ssList").addEventListener("click", async (e) => {
+    const card = e.target.closest(".ss-card"), b = e.target.closest("[data-ss]"); if (!card || !b) return;
+    const x = ss.saved.find(y => y.id === card.dataset.sid); if (!x) return;
+    if (b.dataset.ss === "open") openSavedSearch(x.id);
+    else if (b.dataset.ss === "rerun") { fillSearch(x.req); runSearch(true); }
+    else if (b.dataset.ss === "edit") { fillSearch(x.req); sr.result = null; renderResults(); renderRecent(); (x.req.mode === "topic" ? $("#srchQ") : $("#srchP")).focus(); }
+    else if (b.dataset.ss === "del") {
+      if (!confirm(t("ss.confirmDel"))) return;
+      try { await libCall(`/api/sci/searches/${x.id}`, undefined, "DELETE"); toast(t("ss.removed")); loadSearches(); } catch (er) { toast(er.message); }
+    }
+  });
+  let ssNoteTimer = null;
+  $("#ssList").addEventListener("input", (e) => {
+    const ta = e.target.closest(".ss-note"); if (!ta) return;
+    const id = ta.closest(".ss-card").dataset.sid; clearTimeout(ssNoteTimer);
+    ssNoteTimer = setTimeout(() => { libCall(`/api/sci/searches/${id}`, { note: ta.value }).then(() => { const x = ss.saved.find(y => y.id === id); if (x) x.note = ta.value; }).catch(() => {}); }, 700);
+  });
+  $("#ssQ").addEventListener("input", (e) => { ss.q = e.target.value.trim(); renderSaved(); });
+  $("#ssKind").addEventListener("change", (e) => { ss.kind = e.target.value; renderSaved(); });
 
   // ---------- Saved comparisons (Library): every table and comparison map kept on this computer ----------
   const hist = { items: [], q: "", kind: "all" };
@@ -2197,7 +2301,7 @@
   loadDomains();
   fancySelect($("#srchMonths"), { icon: "🕒", cls: "months-sel" });
   fancySelect($("#domOne"), { search: true, cls: "wide" });
-  ["#libSort", "#histKind", "#tblLang"].forEach(id => fancySelect($(id)));
+  ["#libSort", "#histKind", "#tblLang", "#ssKind"].forEach(id => fancySelect($(id)));
   api("/api/sci/prefs").then(pr => {
     if (pr.split) applySplit(pr.split);
     setPdfHidden(!!pr.pdf_hidden, false);

@@ -616,11 +616,13 @@ def search_events(b: dict):
     other = " ".join((b.get("other") or "").split())[:80]
     folder = _host["cache_dir"] / "sci" / "search"
     ck = search.cache_key(mode, q.lower(), months, scope, sorted(doms), other.lower())
-    hit = search.cached(folder, ck)
+    req = {"mode": mode, "q": q, "months": months, "scope": scope, "domains": doms, "other": other}
+    hit = None if b.get("fresh") else search.cached(folder, ck)
     if hit:
+        _remember_search(ck, req, hit)
         for k in ("latest", "impact"):
             _mark_owned(hit[k])
-        yield _ev("done", cached=True, **hit)
+        yield _ev("done", cached=True, id=ck, saved=_saved_path(ck).exists(), **hit)
         return
     final = None
     if mode == "topic":
@@ -637,9 +639,94 @@ def search_events(b: dict):
     if final:
         final.pop("type")
         search.store_cache(folder, ck, final)
+        _remember_search(ck, req, final)
+        saved = _saved_path(ck)
+        if saved.exists():                       # a saved search that was run again keeps its newest results
+            old_ = qa.load_json(saved) or {}
+            qa.save_json(saved, {**old_, "req": req, "result": final, "updated": qa.now()})
         for k in ("latest", "impact"):
             _mark_owned(final[k])
-        yield _ev("done", **final)
+        yield _ev("done", id=ck, saved=saved.exists(), **final)
+
+
+# --------------------------------------------------------------------------- recent and saved searches
+def _saved_path(sid: str) -> Path:
+    return _host["cache_dir"] / "sci" / "saved-searches" / f"{sid}.json"
+
+
+def _search_summary(sid: str, req: dict, res: dict) -> dict:
+    lat, imp = res.get("latest") or [], res.get("impact") or []
+    top = [x.get("title", "") for x in (imp[:2] + lat[:2]) if x.get("title")]
+    return {"id": sid, "req": req, "restated": res.get("restated", ""), "n": len({x.get("key") for x in lat + imp}),
+            "relevant": res.get("relevant"), "judged": res.get("judged"), "by": res.get("by", ""), "top": top[:3]}
+
+
+def _remember_search(sid: str, req: dict, res: dict) -> None:
+    """The last 12 searches (what was asked, not the results), for the Recent list on the Search page."""
+    f = _host["cache_dir"] / "sci" / "recent-searches.json"
+    items = [x for x in (qa.load_json(f) or {}).get("items", []) if x.get("id") != sid]
+    items.insert(0, {**_search_summary(sid, req, res), "at": qa.now()})
+    f.parent.mkdir(parents=True, exist_ok=True)
+    qa.save_json(f, {"items": items[:12]})
+
+
+@api.get("/searches")
+def searches_list():
+    folder = _host["cache_dir"] / "sci" / "saved-searches"
+    saved = []
+    for f in folder.glob("*.json") if folder.exists() else []:
+        d = qa.load_json(f)
+        if d and d.get("req"):
+            saved.append({**_search_summary(f.stem, d["req"], d.get("result") or {}), "saved": d.get("saved", ""),
+                          "updated": d.get("updated") or d.get("saved", ""), "note": d.get("note", "")})
+    saved.sort(key=lambda x: x["updated"], reverse=True)
+    recent = (qa.load_json(_host["cache_dir"] / "sci" / "recent-searches.json") or {}).get("items", [])
+    ids = {x["id"] for x in saved}
+    return jsonify(saved=saved, recent=[{**r, "saved": r["id"] in ids} for r in recent])
+
+
+@api.get("/searches/<sid>")
+def searches_get(sid):
+    if not re.fullmatch(r"[0-9a-f]{20}", sid):
+        abort(404)
+    d = qa.load_json(_saved_path(sid))
+    if not d:
+        return jsonify(error="This search is not saved."), 404
+    res = d.get("result") or {}
+    for k in ("latest", "impact"):
+        _mark_owned(res.get(k) or [])
+    return jsonify(id=sid, req=d["req"], result=res, saved=d.get("saved", ""), updated=d.get("updated", ""), note=d.get("note", ""))
+
+
+@api.post("/searches/<sid>")
+def searches_save(sid):
+    """Save a search the user has just run (its results come from the search cache, or are sent along)."""
+    if not re.fullmatch(r"[0-9a-f]{20}", sid):
+        abort(404)
+    b = request.get_json(force=True) or {}
+    old = qa.load_json(_saved_path(sid)) or {}
+    if old and "note" in b and len(b) == 1:            # only the note changes
+        qa.save_json(_saved_path(sid), {**old, "note": str(b["note"])[:600]})
+        return jsonify(ok=True)
+    res = search.cached(_host["cache_dir"] / "sci" / "search", sid, max_age=10 ** 9) or old.get("result")
+    req = b.get("req") if isinstance(b.get("req"), dict) else old.get("req")
+    if not res or not req:
+        return jsonify(error="These results are no longer available. Run the search again, then save it."), 400
+    for k in ("latest", "impact"):
+        for x in res.get(k) or []:
+            x.pop("have", None)
+    _saved_path(sid).parent.mkdir(parents=True, exist_ok=True)
+    qa.save_json(_saved_path(sid), {"req": req, "result": res, "saved": old.get("saved") or qa.now(), "updated": qa.now(),
+                                     "note": str(b.get("note") or old.get("note") or "")[:600]})
+    return jsonify(ok=True)
+
+
+@api.delete("/searches/<sid>")
+def searches_delete(sid):
+    if not re.fullmatch(r"[0-9a-f]{20}", sid):
+        abort(404)
+    _saved_path(sid).unlink(missing_ok=True)
+    return jsonify(ok=True)
 
 
 @api.post("/search")

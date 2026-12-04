@@ -190,6 +190,11 @@ project, never duplicated.
   a .zip and use New Project → Upload Project. Without a draft, main.tex lists every paper with \\nocite{*}.
 Results are kept per project in `cache/sci/projects/<id>/`.
 
+**Saved searches (Library → Saved searches).** Press **☆ Save search** above any search's results to keep it, with
+its results, until you delete it; open it any time (also offline), **Run again** for new papers (the saved results
+are updated), **Change and search**, or add a note. The Search page also lists your **Recent searches** (last 12).
+Stored in `cache/sci/saved-searches/` and `cache/sci/recent-searches.json`.
+
 **Saved comparisons (Library).** Every comparison table and two-paper comparison map is kept on this computer
 (`cache/sci/tables/`, `cache/sci/compare/`) with no expiry, and listed in **Library → Saved comparisons**. Filter by
 title or focus, open one any time (no internet needed), or delete it. Comparing the same papers with the same focus

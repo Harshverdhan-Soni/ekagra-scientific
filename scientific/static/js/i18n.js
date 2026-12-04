@@ -726,3 +726,26 @@ Object.assign(I18N.hi, {
   "ovl.noBrowser": "वेब ब्राउज़र नहीं खुल सका। .zip का उपयोग करें: Overleaf में New Project → Upload Project चुनें।",
   "ovl.zipHint": "Overleaf में: New Project → Upload Project, फिर यह .zip चुनें। यह सीधे compile होता है।"
 });
+
+Object.assign(I18N.en, {
+  "ss.tab": "Saved searches", "ss.save": "Save search", "ss.saved": "Saved", "ss.savedToast": "Search saved: find it in Library → Saved searches.",
+  "ss.removed": "Search removed from saved searches.", "ss.from": "saved results from {d}", "ss.recent": "Recent searches",
+  "ss.allSaved": "All saved searches ({n})", "ss.topic": "Topic", "ss.problem": "Problem", "ss.nPapers": "{n} papers",
+  "ss.note": "Searches you save are kept on this computer with their results. Open one any time (even offline), run it again for new papers, or change it and search again.",
+  "ss.filterPh": "Filter by problem, topic or paper title", "ss.problems": "Problems", "ss.topics": "Topics",
+  "ss.empty": "No saved searches yet. Run a search, then press ☆ Save search above its results.",
+  "ss.savedOn": "saved {d}", "ss.updatedOn": "updated {d}", "ss.judged": "{a} of {b} candidates address it",
+  "ss.notePh": "Add a note (why this search matters)…", "ss.open": "Open results", "ss.rerun": "Run again", "ss.edit": "Change and search",
+  "ss.confirmDel": "Remove this saved search? The papers you added to your library stay.", "ss.gone": "This search is no longer saved."
+});
+Object.assign(I18N.hi, {
+  "ss.tab": "सहेजी गई खोजें", "ss.save": "खोज सहेजें", "ss.saved": "सहेजी गई", "ss.savedToast": "खोज सहेजी गई: लाइब्रेरी → सहेजी गई खोजें में देखें।",
+  "ss.removed": "खोज सहेजी गई सूची से हटाई गई।", "ss.from": "{d} के सहेजे परिणाम", "ss.recent": "हाल की खोजें",
+  "ss.allSaved": "सभी सहेजी गई खोजें ({n})", "ss.topic": "विषय", "ss.problem": "समस्या", "ss.nPapers": "{n} पेपर",
+  "ss.note": "आप जो खोजें सहेजते हैं वे अपने परिणामों के साथ इसी कंप्यूटर पर रखी जाती हैं। कभी भी खोलें (ऑफ़लाइन भी), नए पेपरों के लिए फिर चलाएँ, या बदलकर फिर खोजें।",
+  "ss.filterPh": "समस्या, विषय या पेपर शीर्षक से छाँटें", "ss.problems": "समस्याएँ", "ss.topics": "विषय",
+  "ss.empty": "अभी कोई सहेजी गई खोज नहीं। खोज चलाएँ, फिर परिणामों के ऊपर ☆ खोज सहेजें दबाएँ।",
+  "ss.savedOn": "सहेजी {d}", "ss.updatedOn": "अद्यतन {d}", "ss.judged": "{b} में से {a} उम्मीदवार इसे हल करते हैं",
+  "ss.notePh": "नोट जोड़ें (यह खोज क्यों ज़रूरी है)…", "ss.open": "परिणाम खोलें", "ss.rerun": "फिर से चलाएँ", "ss.edit": "बदलकर खोजें",
+  "ss.confirmDel": "यह सहेजी गई खोज हटाएँ? लाइब्रेरी में जोड़े गए पेपर बने रहेंगे।", "ss.gone": "यह खोज अब सहेजी नहीं है।"
+});
