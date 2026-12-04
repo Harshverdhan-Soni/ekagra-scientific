@@ -1728,24 +1728,19 @@ def stream(gen):
 
 # ---------------------------------------------------------------- routes
 def remember_mode(mode):
-    """The app reopens in the mode used last: ekagra or ekagra. Scientific."""
-    if cfg("APP_MODE", "ekagra").lower() != mode:
-        try:
-            save_env({"APP_MODE": mode})
-        except OSError:
-            os.environ["APP_MODE"] = mode
+    """Kept for the Scientific blueprint's call. The app always opens on ekagra now,
+    so the mode last used is no longer saved."""
+    return None
 
 
 @app.get("/")
 def index():
-    if cfg("APP_MODE", "ekagra").lower() == "scientific":
-        return redirect("/scientific/")
+    # Always start on ekagra, the base app; Scientific is one switch away.
     return ekagra_home()
 
 
 @app.get("/ekagra")
 def ekagra_home():
-    remember_mode("ekagra")
     theme = cfg("THEME", "system").lower()
     ui = cfg("UI_LANG", "en").lower()
     return render_template("index.html", theme=theme if theme in ("system", "light", "dark") else "system",

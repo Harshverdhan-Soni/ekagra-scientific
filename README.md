@@ -1,7 +1,7 @@
 # ekagra + ekagra. *Scientific*
 
 One desktop app with two modes, switched from the header (**ekagra.** ⇄ ***Scientific***).
-The app reopens in the mode you used last. Both modes share the same keys, Settings,
+The app always opens on ekagra; switch to Scientific from the app switcher. Both modes share the same keys, Settings,
 interface language (English / हिंदी) and theme.
 
 | Mode | What it is for |
@@ -236,7 +236,7 @@ its APIs under `/api/sci/`, and its own templates, styles, scripts, fonts and ic
 
 | Route | What |
 |---|---|
-| `/` | opens the last-used mode (`APP_MODE` in `.env`) |
+| `/` | opens ekagra (the app always starts there) |
 | `/ekagra` | ekagra mode |
 | `/scientific/` | Scientific mode · `/scientific/setup` paper-sources guide |
 | `/api/sci/papers` | list · `POST /upload` (PDF) · `POST /arxiv` (link) · `GET/DELETE /<id>` · `GET /<id>/pdf` |
