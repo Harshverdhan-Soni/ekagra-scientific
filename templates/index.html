@@ -489,6 +489,25 @@
   :root[data-theme="dark"] #f.hero.home{background:#0C1A2C;border-color:#0C1A2C}
   @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #f.hero.home{background:#0C1A2C;border-color:#0C1A2C}}
   @media (max-width:760px){ #f.hero.home{padding:38px 16px 32px}#f.hero.home .hero-title{font-size:32px}}
+
+  /* ---- an open book is plain to see: a coloured tab in the top bar, and on the home banner a pill
+     in the kicker's place (same height, so the banner does not grow) ---- */
+  .hero-book{display:none}
+  #f.hero.home.inbook .hero-kick{display:none}
+  #f.hero.home.inbook .hero-book{display:inline-flex;align-items:center;gap:8px;height:28px;margin:-8px auto 8px;padding:0 6px 0 12px;
+    border-radius:999px;background:rgba(255,255,255,.08);border:1px solid color-mix(in srgb,var(--bc) 70%,transparent);
+    color:#fff;font-size:13px;line-height:1;max-width:100%}
+  .hero-book .hb-dot{width:9px;height:9px;border-radius:50%;background:var(--bc);flex:none}
+  .hero-book .hb-lbl{color:#C9D3E0;font:600 11px/1 ui-monospace,"Cascadia Mono",Consolas,monospace;letter-spacing:.16em;text-transform:uppercase}
+  :root[data-ui="hi"] .hero-book .hb-lbl{font-family:inherit;letter-spacing:.02em;font-size:12px}
+  .hero-book b{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46ch}
+  .hero-book button{all:unset;cursor:pointer;width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
+    color:#C9D3E0;font-size:14px}
+  .hero-book button:hover{background:rgba(255,255,255,.14);color:#fff}
+  .ek-topbar #bookChip.in{position:relative;background:color-mix(in srgb,var(--bc) 14%,var(--card));
+    border:1px solid color-mix(in srgb,var(--bc) 55%,transparent);color:var(--ink);font-weight:600;padding-left:12px}
+  #bookChip .bc-dot{width:9px;height:9px;border-radius:50%;background:var(--bc);flex:none}
+  #bookChip .bc-lbl{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -512,6 +531,7 @@
   <form id="f" class="hero">
     <div class="hero-top">
       <p class="hero-kick" data-i18n>Free learning companion · for students and teachers</p>
+      <p class="hero-book" id="heroBook" hidden></p>
       <h2 class="hero-title" data-i18n-html>What would you like to <span>learn</span> today?</h2>
       <p class="hero-sub" data-i18n>Find the single best video for any topic, read clear notes in English, Hindi or Hinglish, and keep them organised in your books.</p>
       <div class="modeseg" role="group" aria-label="What to do">
@@ -665,6 +685,10 @@ const HI = {
   "Last used {t}": "अंतिम उपयोग: {t}", "Empty": "खाली", "Unsorted": "बिना पुस्तक", "Not in any book yet": "अभी किसी पुस्तक में नहीं",
   "Open {t}": "{t} खोलें", "Items not in any book": "जो किसी पुस्तक में नहीं हैं", "Books": "पुस्तकें",
   "Open book: {t}. New searches are saved here.": "खुली पुस्तक: {t}। नई खोजें इसी में सहेजी जाएँगी।",
+  "In book": "पुस्तक",
+  "Searching in book": "इस पुस्तक में खोज",
+  "Leave this book": "इस पुस्तक से बाहर जाएँ",
+  "New lessons are saved to {t}": "नए पाठ {t} में सहेजे जाएँगे",
   "No book open. New searches go to Unsorted. Click to choose a book.": "कोई पुस्तक नहीं खुली। नई खोजें “बिना पुस्तक” में जाएँगी। पुस्तक चुनने के लिए क्लिक करें।",
   "Download book": "पुस्तक डाउनलोड करें", "Download {t} as a book (PDF)": "{t} को पुस्तक (PDF) के रूप में डाउनलोड करें",
   "Building the book “{t}” with all its notes. This takes a few seconds…": "“{t}” पुस्तक सभी नोट्स के साथ बन रही है। इसमें कुछ सेकंड लगेंगे…",
@@ -1200,8 +1224,20 @@ const bookParam = () => lib.book || "";
 async function loadBooks(){ try { books = await (await fetch("/api/books")).json(); } catch { books = []; } if (lib.book && !bookOf(lib.book)) lib.book = null; }
 function updateBookChip(){
   const b = lib.book ? bookOf(lib.book) : null, chip = $("#bookChip");
-  chip.innerHTML = BOOK_SVG + `<span>${b ? esc(b.title) : lib.book === "" ? t("Unsorted") : t("Books")}</span>`;
+  chip.innerHTML = b
+    ? `<span class="bc-dot"></span><small class="bc-lbl">${esc(t("In book"))}</small><span>${esc(b.title)}</span>`
+    : BOOK_SVG + `<span>${lib.book === "" ? t("Unsorted") : t("Books")}</span>`;
   chip.classList.toggle("in", !!b);
+  if (b) chip.style.setProperty("--bc", bookColor(b.id)); else chip.style.removeProperty("--bc");
+  const hb = $("#heroBook");
+  $("#f").classList.toggle("inbook", !!b); hb.hidden = !b;
+  if (b) {
+    hb.style.setProperty("--bc", bookColor(b.id));
+    hb.innerHTML = `<span class="hb-dot"></span><span class="hb-lbl">${esc(t("Searching in book"))}</span><b>${esc(b.title)}</b>`
+      + `<button type="button" id="heroBookX" title="${esc(t("Leave this book"))}" aria-label="${esc(t("Leave this book"))}">✕</button>`;
+    hb.title = t("New lessons are saved to {t}", {t: b.title});
+    $("#heroBookX").onclick = e => { e.preventDefault(); lib.book = null; renderHomeRecent(); $("#q").focus(); };
+  } else hb.innerHTML = "";
   chip.title = b ? t("Open book: {t}. New searches are saved here.", {t: b.title}) : t("No book open. New searches go to Unsorted. Click to choose a book.");
 }
 function openBook(id){ lib.book = id; lib.q = ""; lib.page.video = lib.page.explain = 0; if ($("#libSearch")) $("#libSearch").value = ""; renderHomeRecent(); }
