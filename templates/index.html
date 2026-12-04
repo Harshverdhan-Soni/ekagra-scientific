@@ -473,6 +473,22 @@
   header{padding-top:24px}
   #recentPanel{position:fixed;top:62px;right:28px}
   @media (max-width:860px){.ek-topbar{gap:12px;padding:8px 14px;flex-wrap:wrap}.ek-tools{margin-left:0}}
+
+  /* ---- search banner: on the home screen a full-width, centred band like ekagra. Scientific's hero,
+     keeping ekagra's navy-and-orange colours (light and dark themes as before) ---- */
+  .hero-kick,.hero-sub{display:none}
+  header:has(#f.hero.home){padding-top:0}
+  #f.hero.home{margin:0 calc(50% - 50vw) 0;border-radius:0;border-left:0;border-right:0;border-top:0;padding:60px 24px 48px;text-align:center}
+  #f.hero.home .hero-top{flex-direction:column;justify-content:center;gap:0;margin:0 auto 24px;max-width:880px}
+  #f.hero.home .hero-kick{display:block;margin:0 0 14px;font:600 12px/1.2 ui-monospace,"Cascadia Mono",Consolas,monospace;letter-spacing:.2em;text-transform:uppercase;color:#C9D3E0}
+  #f.hero.home .hero-title{font-size:46px;line-height:1.12;min-height:0;letter-spacing:-.02em;font-weight:800}
+  #f.hero.home .hero-sub{display:block;max-width:66ch;margin:14px auto 22px;font-size:16.5px;line-height:1.55;color:#C9D3E0}
+  #f.hero.home .sbar{max-width:780px;margin:0 auto}
+  #f.hero.home .hint{text-align:center;margin-top:14px}
+  :root[data-ui="hi"] #f.hero.home .hero-kick{letter-spacing:.04em;font-family:inherit;font-size:13px}
+  :root[data-theme="dark"] #f.hero.home{background:#0C1A2C;border-color:#0C1A2C}
+  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #f.hero.home{background:#0C1A2C;border-color:#0C1A2C}}
+  @media (max-width:760px){ #f.hero.home{padding:38px 16px 32px}#f.hero.home .hero-title{font-size:32px}}
 </style>
 </head>
 <body>
@@ -495,7 +511,9 @@
   </div>
   <form id="f" class="hero">
     <div class="hero-top">
+      <p class="hero-kick" data-i18n>Free learning companion · for students and teachers</p>
       <h2 class="hero-title" data-i18n-html>What would you like to <span>learn</span> today?</h2>
+      <p class="hero-sub" data-i18n>Find the single best video for any topic, read clear notes in English, Hindi or Hinglish, and keep them organised in your books.</p>
       <div class="modeseg" role="group" aria-label="What to do">
         <button type="button" data-mode="video" class="on" aria-pressed="true"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"></rect><path d="M10 9l5 3-5 3z"></path></svg><span data-i18n>Video lesson</span></button>
         <button type="button" data-mode="explain" aria-pressed="false"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"></path><path d="M10 22h4"></path><path d="M12 2a7 7 0 0 0-4 12.7V16h8v-1.3A7 7 0 0 0 12 2z"></path></svg><span data-i18n>Explain a term</span></button>
@@ -618,6 +636,8 @@ const $ = s => document.querySelector(s);
 let UI = document.documentElement.dataset.ui === "hi" ? "hi" : "en";
 const HI = {
   "Focused learning, from curiosity to mastery.": "केंद्रित अध्ययन, जिज्ञासा से महारत तक।",
+  "Free learning companion · for students and teachers": "मुफ़्त अध्ययन साथी · विद्यार्थियों और शिक्षकों के लिए",
+  "Find the single best video for any topic, read clear notes in English, Hindi or Hinglish, and keep them organised in your books.": "किसी भी विषय का सबसे अच्छा एक वीडियो पाएँ, English, हिंदी या Hinglish में स्पष्ट नोट्स पढ़ें, और उन्हें अपनी पुस्तकों में व्यवस्थित रखें।",
   "Recent": "हाल के", "Previously searched": "पहले खोजे गए", "Settings": "सेटिंग्स", "Home": "होम",
   "Filter your saved notes…": "अपने सहेजे नोट्स में खोजें…",
   'What would you like to <span>learn</span> today?': 'आज आप क्या <span>सीखना</span> चाहेंगे?',
@@ -1433,7 +1453,10 @@ function goHome(){
 $("#homeLink").onclick = goHome;
 $("#homeTab").onclick = goHome;
 // the Home tab is highlighted while the home screen (not a lesson) is showing
-new MutationObserver(() => $("#homeTab").classList.toggle("active", $("#main").classList.contains("hidden"))).observe($("#main"), {attributes: true, attributeFilter: ["class"]});
+const syncHome = () => { const home = $("#main").classList.contains("hidden");
+  $("#homeTab").classList.toggle("active", home); $("#f").classList.toggle("home", home); };
+new MutationObserver(syncHome).observe($("#main"), {attributes: true, attributeFilter: ["class"]});
+syncHome();
 loadBooks().then(loadHistory);
 
 // ---- learning roadmap (inspired by roadmap.sh) ----------------------------------------
