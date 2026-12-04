@@ -1832,7 +1832,12 @@
     const tb = d.table;
     const have = new Set(state.papers.map(p => p.id));
     tbl.items = (tb.items && tb.items.length ? tb.items : tb.papers.map(p => ({ key: p.key, title: p.title })))
-      .map(x => ({ ...x, pid: x.pid && have.has(x.pid) ? x.pid : "", branches: x.branches || [] }));
+      .map((x, i) => {
+        // older saved tables kept no paper ids: a full-text column's key is "p:<paper id>"
+        const k = String((tb.papers[i] || {}).key || x.key || "");
+        const pid = x.pid || (k.startsWith("p:") ? k.slice(2) : "");
+        return { ...x, pid: pid && have.has(pid) ? pid : "", branches: x.branches || [] };
+      });
     state.cmp = tbl.items.map(x => ({ ...x }));      // "Make again" and the tray use the same papers
     tbl.result = tb; state.tblFrom = "library";
     $("#tblFocus").value = tb.focus || "";
